@@ -43,5 +43,5 @@ body{overflow:hidden;background:#dedcee}
 .login{margin:auto;text-align:center;display:flex;flex-direction:column;gap:16px;align-items:center;width:100%}.login img{width:112px;border-radius:26px}.login button{width:100%}
 .rich,.act{flex:none}.node span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.node.long{font-size:9.5px}
 .links{display:flex;justify-content:space-between;flex-wrap:wrap}.links button{border:0;background:none;color:var(--blue);padding:0 8px}
-label.file{display:grid;place-items:center;min-height:52px;border:1px solid var(--pri);border-radius:12px;color:var(--pri);font-weight:600;cursor:pointer}
 button:focus-visible,label:focus-within{outline:3px solid var(--blue);outline-offset:2px}
+button.name{border:0;background:none;text-align:left;padding:4px 0}

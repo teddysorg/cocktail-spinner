@@ -93,7 +93,7 @@ function inTree(){const seen=new Set(),walk=k=>{if(seen.has(k)||!I(k))return;see
 const title=s=>s.n||I(s.to).name;
 const reaches=(a,b,seen=new Set())=>a===b||!seen.has(a)&&!!seen.add(a)&&(I(a)?.sectors||[]).some(s=>reaches(s.to,b,seen));
 const ic=p=>`<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
-const IC={folder:ic('<path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>'),tree:ic('<path d="M12 8v4M6 16v-4h12v4"/><circle cx="12" cy="5" r="3"/><circle cx="6" cy="19" r="3"/><circle cx="18" cy="19" r="3"/>'),undo:ic('<path d="M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3"/>'),pen:ic('<path d="M4 20l1-5L16 4l4 4L9 19z"/>'),snip:ic('<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.5 8L20 17M8.5 16L20 7"/>'),bin:ic('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>')};
+const IC={glass:ic('<path d="M4 5h16l-8 8zM12 13v7M8 20h8M7 8h10"/>'),wheel:ic('<circle cx="12" cy="12" r="9"/><path d="M12 3v18M4.200 7.500l15.600 9M4.200 16.500l15.600-9"/><circle cx="12" cy="12" r="2.500" fill="currentColor"/>'),tree:ic('<path d="M12 8v4M6 16v-4h12v4"/><circle cx="12" cy="5" r="3"/><circle cx="6" cy="19" r="3"/><circle cx="18" cy="19" r="3"/>'),undo:ic('<path d="M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3"/>'),pen:ic('<path d="M4 20l1-5L16 4l4 4L9 19z"/>'),snip:ic('<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.5 8L20 17M8.5 16L20 7"/>'),bin:ic('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>')};
 const btn=(a,l,c='',x='')=>`<button type="button" class="${c}" data-a="${a}" ${x}>${l}</button>`;
 function go(v){V=v;pop=null;sel=null;render();app.scrollTop=0}
 /* board */
@@ -105,13 +105,25 @@ const ends=list.filter(s=>s.end),pile=ends.length>6,rows=ends.length>9?5:3,kids=
 for(const s of list)if(!(pile&&s.end))kids.push(place(s.to,[...path,s.i],d+1,ch+'>'+s.to,s.end));
 if(pile){const x0=x;ends.forEach((s,n)=>{const c=ch+'>'+s.to,o=t.off?.[c]||[0,0],p=[...path,s.i];pos[p.join('.')]={k:s.to,path:p,ch:c,pile:true,x:x0+(n/rows|0)*110+66+o[0],y:20+(d+1)*130+n%rows*62+o[1]}});x=x0+Math.ceil(ends.length/rows)*110+10}
 const cx=pile?(from+x)/2:kids.length?(kids[0]+kids.at(-1))/2:(x+=96)-48,o=t.off?.[ch]||[0,0];pos[path.join('.')]={k,path,ch,x:cx+o[0],y:20+d*130+o[1]};return cx};
-place(t.root,[],0,t.root);return{w:x,h:depth*130+90}}
+place(t.root,[],0,t.root);wrap();return{w:x,h:depth*130+90}}
+/* when the first spinner opens many others, stack them in rows of three so the tree stays readable */
+function wrap(){const all=Object.values(pos).filter(p=>p.path.length),t=tree(),base=p=>{const o=t.off?.[p.ch]||[0,0];return[p.x-o[0],p.y-o[1]]},groups=new Map();
+for(const p of all){const g=p.path[0],k=pos[g].pile?-1:g;groups.has(k)||groups.set(k,[]);groups.get(k).push(p)}
+if([...groups.values()].filter(g=>g.length>1).length<5)return;
+const cells=[...groups].sort((a,b)=>a[0]-b[0]).map(([k,g])=>{const b=g.map(base),l=Math.min(...b.map(q=>q[0]))-66;return{g,l,w:Math.max(...b.map(q=>q[0]))+48-l,h:Math.max(...b.map(q=>q[1]))+48-150}});
+const cw=[0,1,2].map(c=>Math.max(0,...cells.filter((_,i)=>i%3===c).map(q=>q.w))),rh=[];cells.forEach((q,i)=>rh[i/3|0]=Math.max(rh[i/3|0]||0,q.h));
+let y=0;const top=rh.map(h=>{const v=y;y+=h+64;return v}),left=[24,64+cw[0],104+cw[0]+cw[1]];
+cells.forEach((q,i)=>{const c=i%3,r=i/3|0,dx=left[c]+(cw[c]-q.w)/2-q.l;for(const p of q.g){p.x+=dx;p.y+=top[r];if(r&&p.path.length===1)p.via=left[c]-14}});
+const o=t.off?.[t.root]||[0,0];pos[''].x=(left[2]+cw[2])/2+o[0]}
+/* a line through the given corners, with rounded turns */
+function bend(pts){const to=(b,a,r)=>{const d=Math.hypot(a[0]-b[0],a[1]-b[1])||1;return[b[0]+(a[0]-b[0])*r/d,b[1]+(a[1]-b[1])*r/d]},len=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+let d='M'+pts[0];for(let i=1;i<pts.length-1;i++){const[a,b,c]=pts.slice(i-1,i+2),r=Math.min(12,len(a,b)/2,len(b,c)/2);d+=`L${to(b,a,r)}Q${b} ${to(b,c,r)}`}return d+'L'+pts.at(-1)}
 /* side entry for stacked nodes: down, along the bus, down the trunk, into the node */
 function trunk(q,p){const y0=q.y+48,bus=y0+41,tx=p.x-54,ty=p.y+24,d=tx<q.x?-1:1,r=Math.min(10,Math.abs(tx-q.x)/2);if(ty<bus+20)return elbow(q.x,y0,p.x,p.y);
 return`M${q.x} ${y0}`+(r<1?'':`V${bus-r}Q${q.x} ${bus} ${q.x+r*d} ${bus}H${tx-r*d}Q${tx} ${bus} ${tx} ${bus+r}`)+`V${ty-10}Q${tx} ${ty} ${tx+10} ${ty}H${p.x-42}`}
 function elbow(x1,y1,x2,y2){const m=y1+(y2-y1)/2,d=x2<x1?-1:1,r=Math.min(12,Math.abs(x2-x1)/2,Math.abs(y2-y1)/2),v=y2<y1?-1:1;
 return`M${x1} ${y1}V${m-r*v}Q${x1} ${m} ${x1+r*d} ${m}H${x2-r*d}Q${x2} ${m} ${x2} ${m+r*v}V${y2}`}
-function edgePaths(){return Object.values(pos).filter(p=>p.path.length).map(p=>{const q=pos[p.path.slice(0,-1).join('.')];return`<path d="${p.pile?trunk(q,p):elbow(q.x,q.y+48,p.x,p.y)}"/>`}).join('')}
+function edgePaths(){return Object.values(pos).filter(p=>p.path.length).map(p=>{const q=pos[p.path.slice(0,-1).join('.')];return`<path d="${p.via!=null?bend([[q.x,q.y+48],[q.x,q.y+89],[p.via,q.y+89],[p.via,p.y-24],[p.x,p.y-24],[p.x,p.y]]):p.pile?trunk(q,p):elbow(q.x,q.y+48,p.x,p.y)}"/>`}).join('')}
 function board(){const t=tree(),L=layout(),all=Object.values(pos),X=all.map(p=>p.x),Y=all.map(p=>p.y);
 V.bx=all.length?Math.min(...X)-48:0;V.by=all.length?Math.min(...Y)-20:0;V.w=all.length?Math.max(...X)+48-V.bx:0;V.h=all.length?Math.max(...Y)+70-V.by:0;
 let nodes='';for(const[key,p]of Object.entries(pos)){const it=I(p.k);const nm=p.path.length?title(I(pos[p.path.slice(0,-1).join('.')].k).sectors[p.path.at(-1)]):it.name;nodes+=`<button class="node ${it.t==='c'?'c':''} ${sel===key?'sel':''} ${nm.length>16?'long':''}" style="left:${p.x-42}px;top:${p.y}px" data-node="${key}"><span>${esc(nm)}</span></button>`}
@@ -119,7 +131,7 @@ let acts='';if(sel!==null&&pos[sel]){const p=pos[sel];acts=`<div class="tools" s
 return`<div class="top"><span>${t?esc(I(t.root).name):'No tree yet'}</span>${t?btn('spin','Spin ›'):''}</div><h1>Linkages</h1>
 <div class="board"><div class="grid" style="width:${L.w}px;height:${L.h}px"><svg width="${L.w}" height="${L.h}" fill="none" stroke="#6f6c99" stroke-width="2" style="position:absolute;left:0;top:0"><g id="edges">${edgePaths()}</g><path id="draw" stroke="#5b3fd6" stroke-width="3" stroke-dasharray="7 5"/></svg>${nodes}${acts}</div></div>
 <div style="color:var(--mut)">${t?'Tap a node to edit or cut. Drag from a spinner to add a link. Hold a node to drag it around. Pinch to zoom.':'Open My trees to start a new one.'}</div>
-<div class="dock">${btn('folder',IC.folder,'','aria-label="Folder"')}${btn('trees',IC.tree,'','aria-label="My trees"')}${btn('undo',IC.undo,'',`aria-label="Undo" ${hist.length?'':'disabled'}`)}</div>`}
+<div class="dock">${btn('folder',IC.glass,'','data-v="c" aria-label="Cocktails"')}${btn('folder',IC.wheel,'','data-v="s" aria-label="Spinners"')}${btn('trees',IC.tree,'','aria-label="My trees"')}${btn('undo',IC.undo,'',`aria-label="Undo" ${hist.length?'':'disabled'}`)}</div>`}
 let opened=0;
 function newLink(path){opened=Date.now();const p=pos[path];if(!p||I(p.k).t!=='s')return;pop={k:'menu',parent:p.k};sel=path;render()}
 function place(){const bd=$('.board'),g=$('.grid'),{z,x,y}=V;g.style.transform=`translate(${x}px,${y}px) scale(${z})`;
@@ -200,19 +212,18 @@ const calm=matchMedia('(prefers-reduced-motion: reduce)').matches,w=$('#wh');spi
 if(!calm)w.style.transition='transform 3s cubic-bezier(.15,.7,.1,1)';w.style.transform=`rotate(${rot}deg)`;
 setTimeout(()=>{spinning=false;app.style.pointerEvents='';v.rot=rot;v.res=i;if(V===v)render()},calm?50:3050)}
 /* popovers */
-const row=x=>{const t=inTree();return`<div class="li"><div class="grow"><b>${esc(x.name)}</b><small>${x.t==='c'?'Card':'Spinner'}${t.has(x.id)?' · in this tree':''}</small></div>${x.t==='s'&&t.has(x.id)?btn('fEdit',IC.pen,'',`data-v="${x.id}" aria-label="Edit ${esc(x.name)}"`):''}${btn('delAsk',IC.bin,'',`data-v="${x.id}" aria-label="Delete ${esc(x.name)}" style="color:var(--bad)"`)}</div>`};
+const row=x=>{const t=inTree();return`<div class="li"><${x.t==='c'?`button type="button" data-a="view" data-v="${x.id}"`:'div'} class="grow name"><b>${esc(x.name)}</b><small>${x.t==='c'?'Card':'Spinner'}${t.has(x.id)?' · in this tree':''}</small></${x.t==='c'?'button':'div'}>${x.t==='s'&&t.has(x.id)?btn('fEdit',IC.pen,'',`data-v="${x.id}" aria-label="Edit ${esc(x.name)}"`):''}${btn('delAsk',IC.bin,'',`data-v="${x.id}" aria-label="Delete ${esc(x.name)}" style="color:var(--bad)"`)}</div>`};
 const byName=()=>Object.values(S.items).sort((a,b)=>a.name.localeCompare(b.name));
-function matches(q){const w=q.toLowerCase().split(/\s+/).filter(Boolean),hit=byName().filter(x=>{const h=(x.name+' '+(x.body||'').replace(/<[^>]+>/g,' ')).toLowerCase();return w.every(s=>h.includes(s))});
-const more=similar.q&&similar.q===q.trim()?similar.ids.map(I).filter(x=>x&&!hit.includes(x)):[];
+function matches(q){const w=q.toLowerCase().split(/\s+/).filter(Boolean),hit=byName().filter(x=>x.t===pop.t).filter(x=>{const h=(x.name+' '+(x.body||'').replace(/<[^>]+>/g,' ')).toLowerCase();return w.every(s=>h.includes(s))});
+const more=similar.q&&similar.q===q.trim()?similar.ids.map(I).filter(x=>x&&x.t===pop.t&&!hit.includes(x)):[];
 return hit.map(row).join('')+(more.length?`<div style="color:var(--mut);padding-top:12px">Similar</div>${more.map(row).join('')}`:'')||'<p>No matches.</p>'}
 const modal=(h,t,ok,a)=>`<div class="veil" style="z-index:6"></div><div class="sheet modal" role="dialog"><h3>${h}</h3><div>${t}</div>${btn(a,ok,'pri')}${btn('cancel','Cancel','sec')}</div>`;
 function popup(){const p=pop;if(!p)return'';const sheet=h=>`<div class="veil" data-a="close"></div><div class="sheet" role="dialog">${h}</div>`;
-if(p.k==='trees')return sheet('<h3>My trees</h3>'+S.trees.map(t=>btn('pick',esc(I(t.root).name),'',`data-v="${t.id}" style="${t.id===S.last?'border:2px solid var(--pri)':''}"`)).join('')+btn('newTree','+ New tree','sec')+`<div class="links">${me?.is_owner?btn('people','People'):''}${btn('backup','Backup')}${btn('signOut','Sign out')}</div>`);
+if(p.k==='trees')return sheet('<h3>My trees</h3>'+S.trees.map(t=>btn('pick',esc(I(t.root).name),'',`data-v="${t.id}" style="${t.id===S.last?'border:2px solid var(--pri)':''}"`)).join('')+btn('newTree','+ New tree','sec')+`<div class="links">${me?.is_owner?btn('people','People'):''}${btn('signOut','Sign out')}</div>`);
 if(p.k==='people')return sheet('<h3>People</h3><div>Only these Google accounts can sign in. Everyone here can edit drinks and spinners.</div>'+people.map(m=>`<div class="li"><div class="grow" style="overflow-wrap:anywhere">${esc(m.email)}${m.is_owner?'<small>Owner</small>':''}</div>${m.is_owner?'':btn('unAsk',IC.bin,'',`data-v="${esc(m.email)}" aria-label="Remove ${esc(m.email)}" style="color:var(--bad)"`)}</div>`).join('')+'<label>Google email<input type="text" id="invite" inputmode="email" autocapitalize="off" autocorrect="off"></label>'+btn('invite','Add person','pri'))+(p.rm?modal('Remove this person?',`${esc(p.rm)} will lose access right away.`,'Remove','uninvite'):'');
-if(p.k==='backup')return sheet(`<h3>Backup</h3><div>Saves every tree, spinner, card and photo in one file.</div>${p.file?btn('keepFile','Save backup file','pri'):btn('make',p.msg||'Download backup','pri',p.msg?'disabled':'')}${me?.is_owner?`<label class="file">${p.up||'Restore from a file'}<input type="file" id="restore" accept=".json,application/json" hidden ${p.up?'disabled':''}></label><div style="color:var(--mut)">Restoring adds what’s in the file and replaces matching items. It never deletes anything.</div>`:''}`);
-if(p.k==='folder'||p.k==='del'){let h=sheet(`<input type="search" id="q" placeholder="Search by name or vibe" aria-label="Search" value="${esc(p.q||'')}"><div id="list">${matches(p.q||'')}</div>`);
-if(p.k==='del'){const x=I(p.id),isRoot=S.trees.some(t=>t.root===p.id);h+=modal(`Delete ${esc(x.name)}?`,`This removes the ${x.t==='c'?'card':'spinner'} from your folder and every tree${isRoot?', including the tree that starts with it':''}. This can’t be undone.`,'Delete','del')}return h}
-if(p.k==='cut'){const x=I(pos[sel].k);return modal('Cut this link?',`The ${esc(x.name)} ${x.t==='c'?'card':'spinner'} stays saved. You can manage spinners and cards from your folder.`,'Cut link','cut')}
+if(p.k==='folder'||p.k==='del'){let h=sheet(`<h3>${p.t==='c'?'Cocktails':'Spinners'}</h3><input type="search" id="q" placeholder="Search by name or vibe" aria-label="Search" value="${esc(p.q||'')}"><div id="list">${matches(p.q||'')}</div>`);
+if(p.k==='del'){const x=I(p.id),isRoot=S.trees.some(t=>t.root===p.id);h+=modal(`Delete ${esc(x.name)}?`,`This removes the ${x.t==='c'?'card':'spinner'} for everyone, from every tree${isRoot?', including the tree that starts with it':''}. This can’t be undone.`,'Delete','del')}return h}
+if(p.k==='cut'){const x=I(pos[sel].k);return modal('Cut this link?',`The ${esc(x.name)} ${x.t==='c'?'card':'spinner'} stays saved. You can find it any time under ${x.t==='c'?'the glass':'the spinner'} button.`,'Cut link','cut')}
 const opts=t=>byName().filter(x=>x.t===t&&!(t==='s'&&reaches(x.id,p.parent))).map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');
 return sheet(`<h3>Add under ${esc(I(p.parent).name)}</h3>${btn('mSpin','New spinner')}<select data-link aria-label="Existing spinner"><option value="">Existing spinner…</option>${opts('s')}</select>${btn('mCard','New cocktail card')}<select data-link aria-label="Existing cocktail"><option value="">Existing cocktail…</option>${opts('c')}</select>`)}
 function colorSheet(i){const r=draft.rows[i];pop=null;over.innerHTML=`<div class="veil"></div><div class="sheet" role="dialog"><h3>Sector color</h3><canvas id="cw" width="240" height="240" style="align-self:center;touch-action:none;max-width:100%" aria-label="Color wheel"></canvas><label>Brightness<input type="range" id="br" min="30" max="100" value="95" style="width:100%"></label><div id="sw" style="height:44px;border-radius:12px;background:${r.c}"></div>${btn('colorDone','Use this color','pri')}</div>`;
@@ -231,11 +242,11 @@ restart:acts0,editThis:()=>V.n==='card'?editCard(V.id):editSpinner(V.stack.at(-1
 back:()=>{const b=V.back||{n:'board'};go(b)},
 editSel:()=>{const k=pos[sel].k;I(k).t==='c'?editCard(k):editSpinner(k)},
 cutAsk:()=>{pop={k:'cut'};render()},cut:()=>{const p=pos[sel],parent=pos[p.path.slice(0,-1).join('.')].k;mutate(()=>I(parent).sectors.splice(p.path.at(-1),1));go({n:'board'})},
-folder:()=>{pop={k:'folder'};render()},trees:()=>{pop={k:'trees'};render()},close:()=>{if(Date.now()-opened<350)return;pop=null;sel=null;render()},cancel:()=>{pop=pop.k==='del'?{k:'folder',q:pop.q}:pop.k==='people'?{k:'people'}:null;render()},
+view:v=>go({n:'card',id:v,back:{n:'board'}}),folder:v=>{pop={k:'folder',t:v};render()},trees:()=>{pop={k:'trees'};render()},close:()=>{if(Date.now()-opened<350)return;pop=null;sel=null;render()},cancel:()=>{pop=pop.k==='del'?{k:'folder',t:pop.t,q:pop.q}:pop.k==='people'?{k:'people'}:null;render()},
 undo,
 pick:v=>{remember(v);go({n:'board'})},newTree:()=>editSpinner(null,{create:true}),
-fEdit:v=>editSpinner(v),delAsk:v=>{pop={k:'del',id:v,q:pop.q};render()},
-del:async()=>{if(busy)return;busy=true;const k=pop.id,q=pop.q,img=I(k)?.img;try{await queue;await api('/rest/v1/rpc/delete_item',{method:'POST',body:{target:k}});if(img)api('/storage/v1/object/photos/'+img,{method:'DELETE'}).catch(()=>{});hist=[];await pull();if(!S.trees.some(t=>t.id===S.last))remember(S.trees[0]?.id);sel=null;toast('Deleted.')}catch(e){toast('Could not delete. Check your connection.')}busy=false;pop={k:'folder',q};render()},
+fEdit:v=>editSpinner(v),delAsk:v=>{pop={k:'del',id:v,t:pop.t,q:pop.q};render()},
+del:async()=>{if(busy)return;busy=true;const k=pop.id,q=pop.q,ty=pop.t,img=I(k)?.img;try{await queue;await api('/rest/v1/rpc/delete_item',{method:'POST',body:{target:k}});if(img)api('/storage/v1/object/photos/'+img,{method:'DELETE'}).catch(()=>{});hist=[];await pull();if(!S.trees.some(t=>t.id===S.last))remember(S.trees[0]?.id);sel=null;toast('Deleted.')}catch(e){toast('Could not delete. Check your connection.')}busy=false;pop={k:'folder',t:ty,q};render()},
 mSpin:()=>editSpinner(null,{parent:pop.parent}),mCard:()=>editCard(null,pop.parent),
 themes:()=>{draft.themes=!draft.themes;render()},theme:v=>{draft.theme=v;draft.themes=false;draft.rows.forEach((r,i)=>r.c=shade(v,i,draft.rows.length));render()},
 more:()=>{addRow();render()},addDest:v=>{addRow();draft.rows.at(-1).t=v;render();app.querySelector(`[data-row="${draft.rows.length-1}"]`).focus()},less:()=>{if(draft.rows.length>1)draft.rows.pop();render()},
@@ -246,10 +257,9 @@ saveCard:async()=>{const d=draft;if(busy)return;if(!d.name.trim())return toast('
 try{if(d.blob){const p=id()+'.jpg';await upload(p,d.blob);photos.set(p,d.url);d.img=p;d.blob=null}}catch(e){busy=false;return toast('The photo could not be saved. Check your connection and try again.')}
 const ok=await mutate(()=>{S.items[k]=mk({...I(k),id:k,t:'c',name:d.name.trim(),body:d.body,img:d.img});if(d.parent&&I(d.parent))attach(d.parent,k)});busy=false;if(!ok)return;
 const b=V.back;if(d.parent&&b.n==='spin'){b.res=null;b.rot=0}go(d.parent&&b.n==='board'?{n:'board'}:b)},
-signIn,signOut,retry:()=>start(),people:()=>{pop={k:'people'};render()},backup:()=>{pop={k:'backup'};render()},
+signIn,signOut,retry:()=>start(),people:()=>{pop={k:'people'};render()},
 invite:async()=>{const m=$('#invite').value.trim().toLowerCase();if(!/^\S+@\S+\.\S+$/.test(m))return toast('Enter a full email address.');try{await api('/rest/v1/members',{method:'POST',body:{email:m}});people.push({email:m,is_owner:false});render();toast('Added.')}catch(e){toast(e.status===409?'Already on the list.':'Could not add that address.')}},
-unAsk:v=>{pop={k:'people',rm:v};render()},uninvite:async()=>{const m=pop.rm;try{await api('/rest/v1/members?email=eq.'+encodeURIComponent(m),{method:'DELETE'});people=people.filter(p=>p.email!==m);toast('Removed.')}catch(e){toast('Could not remove that address.')}pop={k:'people'};render()},
-make:()=>makeBackup(),keepFile:()=>saveFile()};
+unAsk:v=>{pop={k:'people',rm:v};render()},uninvite:async()=>{const m=pop.rm;try{await api('/rest/v1/members?email=eq.'+encodeURIComponent(m),{method:'DELETE'});people=people.filter(p=>p.email!==m);toast('Removed.')}catch(e){toast('Could not remove that address.')}pop={k:'people'};render()}};
 function acts0(){const t=tree();go({n:'spin',stack:[t.root],res:null,rot:0})}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)acts[b.dataset.a](b.dataset.v)});
 document.addEventListener('mousedown',e=>{if(e.target.closest('[data-a=fmt]'))e.preventDefault()});
@@ -257,22 +267,7 @@ document.addEventListener('input',e=>{const t=e.target;if(t.id==='nm')draft.name
 document.addEventListener('paste',e=>{if(e.target.closest?.('[contenteditable]')){e.preventDefault();document.execCommand('insertText',false,e.clipboardData.getData('text/plain'))}});
 document.addEventListener('change',e=>{const t=e.target;
 if(t.hasAttribute('data-link')&&t.value){mutate(()=>attach(pop.parent,t.value));go({n:'board'})}
-if(t.id==='restore'&&t.files[0])restore(t.files[0]);
 if(t.id==='pic'&&t.files[0]){const d=draft,im=new Image();d.body=$('#body').innerHTML;im.onload=()=>{const k=Math.min(1,900/im.width),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);c.toBlob(b=>{d.blob=b;d.url=URL.createObjectURL(b);URL.revokeObjectURL(im.src);if(draft===d&&V.n==='cardEdit')render()},'image/jpeg',.8)};im.onerror=()=>toast('That photo could not be read. Try a JPEG or PNG.');im.src=URL.createObjectURL(t.files[0])}});
-/* backup and restore */
-const wait=(k,v)=>{if(pop?.k==='backup'){pop[k]=v;render()}};
-async function each(list,f,n=4){let i=0;await Promise.all(Array.from({length:n},async()=>{while(i<list.length)await f(list[i++],i)}))}
-async function makeBackup(){if(busy)return;busy=true;try{wait('msg','Collecting…');await pull();const out={app:'cocktail-spinner',version:1,made:new Date().toISOString(),items:Object.values(S.items),trees:S.trees,photos:{}},list=[...new Set(out.items.map(x=>x.img).filter(Boolean))];let n=0;
-await each(list,async p=>{const b=await(await api('/storage/v1/object/authenticated/photos/'+p)).blob();out.photos[p]=await new Promise((r,j)=>{const f=new FileReader();f.onload=()=>r(f.result);f.onerror=j;f.readAsDataURL(b)});wait('msg',`Photos ${++n} of ${list.length}`)});
-wait('file',new File([JSON.stringify(out)],`cocktail-spinner-${new Date().toISOString().slice(0,10)}.json`,{type:'application/json'}))}catch(e){wait('msg','');toast('The backup could not be made. Check your connection.')}busy=false}
-async function saveFile(){const f=pop.file;if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]})}catch(e){}return}
-const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
-async function restore(file){if(busy)return;busy=true;try{const d=JSON.parse(await file.text());if(d.app!=='cocktail-spinner'||!Array.isArray(d.items)||!Array.isArray(d.trees))throw 0;
-const ph=Object.entries(d.photos||{}).filter(([p,u])=>/^[\w-]+\.jpg$/.test(p)&&/^data:image\/jpeg;base64,/.test(u));let n=0;wait('up','Starting…');
-await each(ph,async([p,u])=>{const b=Uint8Array.from(atob(u.slice(u.indexOf(',')+1)),c=>c.charCodeAt(0));await upload(p,new Blob([b],{type:'image/jpeg'}));wait('up',`Photos ${++n} of ${ph.length}`)});
-wait('up','Saving drinks…');const items=d.items.map(x=>{const{id,t,name,body,img,theme,sectors}=mk(x);return{id,t,name,body:clean(body),img,theme,sectors}});for(let i=0;i<items.length;i+=50)await put('items',items.slice(i,i+50));
-await put('trees',d.trees.map(({id,root,off,position})=>({id,root,off:off||{},position:position||0})));hist=[];await pull();busy=false;pop={k:'trees'};render();toast(`Restored ${items.length} items.`);learn()}
-catch(e){busy=false;wait('up','');toast(e===0||e instanceof SyntaxError?'That isn’t a Cocktail Spinner backup file.':'The restore stopped partway. Check your connection and run it again.')}}
 addEventListener('pointerdown',()=>touching=true,true);for(const e of['pointerup','pointercancel'])addEventListener(e,()=>touching=false,true);
 document.addEventListener('visibilitychange',sync);setInterval(sync,20000);
 start();
