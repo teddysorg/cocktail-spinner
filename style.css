@@ -7,7 +7,7 @@
 h1,h2,h3{font-family:ui-rounded,-apple-system,system-ui,sans-serif;margin:0;overflow-wrap:anywhere}h1{font-size:28px}
 button,input,select{font:inherit;color:inherit}button{min-height:44px;min-width:44px;border:1px solid var(--line);border-radius:12px;background:var(--card);cursor:pointer}button:disabled{opacity:.4}
 .pri{background:var(--pri);border-color:var(--pri);color:#fff;font-weight:600;min-height:52px}.sec{color:var(--pri);border-color:var(--pri);font-weight:600;min-height:52px}
-.top{display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--mut)}.top button{border:0;background:none;color:var(--blue);padding:0 4px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--mut)}.top div{display:flex;gap:20px}.top button{border:0;background:none;color:var(--blue);padding:0 4px}
 input[type=text],input[type=search],select{height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:#fff;width:100%;min-width:0;font-size:16px}
 .row{display:flex;align-items:center;gap:6px}.grow{flex:1;min-width:0}.push{margin-top:auto}
 .board{flex:1;min-height:240px;position:relative;overflow:hidden;border:1px solid var(--line);border-radius:16px;background:var(--card) radial-gradient(#cfcfcf 1px,transparent 1px) 0 0/20px 20px;touch-action:none;user-select:none;-webkit-user-select:none}

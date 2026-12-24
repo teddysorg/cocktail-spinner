@@ -31,10 +31,13 @@ async function api(path,{method='GET',body,headers={},raw}={}){await fresh();
 const r=await fetch(SB+path,{method,headers:{apikey:SBKEY,Authorization:'Bearer '+session.access_token,...(body&&!raw?{'Content-Type':'application/json'}:{}),...headers},body:raw?body:body&&JSON.stringify(body)});
 if(!r.ok)throw Object.assign(new Error((await r.text()).slice(0,200)),{status:r.status});return r}
 const json=async(...a)=>{const t=await(await api(...a)).text();return t?JSON.parse(t):null};
-async function signIn(){const b=u=>btoa(String.fromCharCode(...u)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+/* Google sends people straight back here, so its page names this site. If that ever fails, the next try goes through Supabase. */
+const GID='984053598189-pe57439tk2f4clk0jjm8a7839li7d902.apps.googleusercontent.com';let viaSB=false;
+async function signIn(){const b=u=>btoa(String.fromCharCode(...u)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),here=new URL('.',location.href).href;
 const v=b(crypto.getRandomValues(new Uint8Array(48)));localStorage.setItem('verifier',v);
-const c=b(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v))));
-location.href=`${SB}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(location.origin+location.pathname)}&code_challenge=${c}&code_challenge_method=s256`}
+const d=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v)));
+location.href=viaSB?`${SB}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(here)}&code_challenge=${b(d)}&code_challenge_method=s256`
+:'https://accounts.google.com/o/oauth2/v2/auth?'+new URLSearchParams({client_id:GID,redirect_uri:here,response_type:'id_token',scope:'openid email profile',nonce:[...d].map(x=>x.toString(16).padStart(2,'0')).join(''),prompt:'select_account'})}
 function signOut(){if(session)fetch(SB+'/auth/v1/logout?scope=local',{method:'POST',headers:{apikey:SBKEY,Authorization:'Bearer '+session.access_token}}).catch(()=>{});keep(null);me=null;hist=[];S.items={};S.trees=[];version='';photos.forEach(u=>URL.revokeObjectURL(u));photos.clear();show('login')}
 async function pull(){const[v,items,trees]=await Promise.all([json('/rest/v1/rpc/library_version',{method:'POST',body:{}}),json(`/rest/v1/items?select=${COLS}&order=name&limit=5000`),json(`/rest/v1/trees?select=${TCOLS}&order=position,updated_at`)]);
 version=v;S.items=Object.fromEntries(items.map(x=>[x.id,x]));items.forEach(x=>x.sectors=x.sectors.filter(s=>S.items[s.to]));S.trees=trees.filter(t=>S.items[t.root])}
@@ -81,9 +84,10 @@ function ask(q){clearTimeout(qTimer);q=q.trim();if(q.length<3){similar={q:'',ids
 const OK=new Set(['B','STRONG','I','EM','H3','UL','OL','LI','P','DIV','BR']);
 function clean(h){const walk=n=>[...n.childNodes].map(c=>c.nodeType===3?esc(c.data):c.nodeType!==1||/^(SCRIPT|STYLE|TEMPLATE)$/.test(c.tagName)?'':!OK.has(c.tagName)?walk(c):c.tagName==='BR'?'<br>':`<${c.tagName.toLowerCase()}>${walk(c)}</${c.tagName.toLowerCase()}>`).join('');return walk(new DOMParser().parseFromString(h||'','text/html').body)}
 /* start */
-async function start(){const u=new URLSearchParams(location.search);
-if(u.has('code')||u.has('error')){history.replaceState(null,'',location.pathname);let v;try{v=localStorage.getItem('verifier');localStorage.removeItem('verifier')}catch(e){}
-if(u.has('error'))toast('Google sign-in did not finish. '+(u.get('error_description')||''));else try{await token('pkce',{auth_code:u.get('code'),code_verifier:v})}catch(e){toast('Google sign-in did not finish. Try again.')}}
+async function start(){const u=new URLSearchParams(location.search+'&'+location.hash.slice(1));
+if(u.has('id_token')||u.has('code')||u.has('error')){history.replaceState(null,'',location.pathname);let v;try{v=localStorage.getItem('verifier');localStorage.removeItem('verifier')}catch(e){}
+if(u.has('error'))toast('Google sign-in did not finish. '+(u.get('error_description')||''));
+else if(v)try{await(u.has('id_token')?token('id_token',{provider:'google',id_token:u.get('id_token'),nonce:v}):token('pkce',{auth_code:u.get('code'),code_verifier:v}))}catch(e){viaSB=u.has('id_token');toast('Google sign-in did not finish. Try again.')}}
 if(!session)return show('login');show('loading');
 try{const rows=await json('/rest/v1/members?select=email,is_owner&order=added_at');const mail=JSON.parse(decodeURIComponent(escape(atob(session.access_token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))))).email.toLowerCase();
 me=rows.find(r=>r.email===mail)||null;people=rows;if(!me)return show('denied',mail);await pull();V={n:'board'};pop={k:'trees'};render();learn()}
@@ -190,7 +194,7 @@ function cardEdit(){const d=draft;return`<div class="top">${btn('back','Cancel')
 ${d.url?`<img class="banner" src="${d.url}" alt="Banner">`:d.img?`<img class="banner" data-photo="${esc(d.img)}" alt="Banner">`:''}<label>Banner photo <input type="file" id="pic" accept="image/*" style="max-width:100%"></label>
 <div class="row">${[['bold','<b>B</b>'],['italic','<i>I</i>'],['formatBlock','Heading'],['insertUnorderedList','• List']].map(([c,l])=>btn('fmt',l,'grow',`data-v="${c}"`)).join('')}</div>
 <div class="rich" id="body" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Recipe">${clean(d.body)}</div>`}
-function card(){const c=I(V.id);return`${spinTop('back')}<h1>${esc(c.name)}</h1>${c.img?`<img class="banner" data-photo="${esc(c.img)}" alt="${esc(c.name)}">`:''}<div class="rich">${clean(c.body)||'No recipe yet.'}</div><div class="act">${btn('restart','Start over','pri')}</div>`}
+function card(){const c=I(V.id);return`${spinTop('back',V.list?btn('editThis',IC.pen,'','aria-label="Edit card"'):'')}<h1>${esc(c.name)}</h1>${c.img?`<img class="banner" data-photo="${esc(c.img)}" alt="${esc(c.name)}">`:''}<div class="rich">${clean(c.body)||'No recipe yet.'}</div><div class="act">${btn('restart','Start over','pri')}</div>`}
 /* spinning */
 function arcs(k){const s=I(k).sectors,tot=s.reduce((a,r)=>a+r.w,0);let a=0;return s.map(r=>{const from=a;a+=r.w/tot*360;return{...r,from,to2:a,mid:(from+a)/2}})}
 function label(text,deg){const words=text.split(/\s+/);let best={fs:0};
@@ -200,7 +204,7 @@ if(fs>best.fs+.4)best={fs,lines,r:Math.min(151-len*fs/2,Math.max(93,len*fs/2+h*f
 function slice(a,hi){const P=d=>[160+156*Math.sin(d*Math.PI/180),160-156*Math.cos(d*Math.PI/180)];const L=label(title(a),a.to2-a.from);
 const shape=a.to2-a.from>359.9?`<circle cx="160" cy="160" r="156"`:`<path d="M160 160L${P(a.from)}A156 156 0 ${a.to2-a.from>180?1:0} 1 ${P(a.to2)}Z"`;
 return`${shape} fill="${a.c}" ${hi?'stroke="#fff" stroke-width="5"':''}/><text transform="rotate(${a.mid-90} 160 160)" text-anchor="middle" font-size="${L.fs.toFixed(1)}" font-weight="700" fill="${ink(a.c)}">${L.lines.map((l,i)=>`<tspan x="${(160+L.r).toFixed(1)}" y="${(160+L.fs*.35+(i-(L.lines.length-1)/2)*L.fs*1.08).toFixed(1)}">${esc(l)}</tspan>`).join('')}</text>`}
-const spinTop=a=>`<div class="top">${a==='ret'&&V.stack.length<2?'<span></span>':btn(a,ic('<path d="M19 12H5M11 6l-6 6 6 6"/>'),'','aria-label="Back"')}${btn('toBoard',IC.tree,'','aria-label="Linkages"')}</div>`;
+const spinTop=(a,x='')=>`<div class="top">${a==='ret'&&V.stack.length<2?'<span></span>':btn(a,ic('<path d="M19 12H5M11 6l-6 6 6 6"/>'),'','aria-label="Back"')}<div>${x}${btn('toBoard',IC.tree,'','aria-label="Linkages"')}</div></div>`;
 function spin(){const k=V.stack.at(-1),it=I(k),A=arcs(k),r=V.res;
 const head=`${spinTop('ret')}<h1>${esc(it.name)}</h1>`;
 if(!A.length)return head+`<p>Nothing here yet.</p><div class="act">${btn('editThis','Add sectors','pri')}${btn('addCard','Add a card','sec')}${btn('restart','Start over')}</div>`;
@@ -227,7 +231,7 @@ if(p.k==='folder'||p.k==='del'){let h=sheet(`<h3>${p.t==='c'?'Cocktails':'Spinne
 if(p.k==='del'){const x=I(p.id),isRoot=S.trees.some(t=>t.root===p.id);h+=modal(`Delete ${esc(x.name)}?`,`This removes the ${x.t==='c'?'card':'spinner'} for everyone, from every tree${isRoot?', including the tree that starts with it':''}. This can’t be undone.`,'Delete','del')}return h}
 if(p.k==='cut'){const x=I(pos[sel].k);return modal('Cut this link?',`The ${esc(x.name)} ${x.t==='c'?'card':'spinner'} stays saved. You can find it any time under ${x.t==='c'?'the glass':'the spinner'} button.`,'Cut link','cut')}
 const opts=t=>byName().filter(x=>x.t===t&&!(t==='s'&&reaches(x.id,p.parent))).map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');
-return sheet(`<h3>Add under ${esc(I(p.parent).name)}</h3>${btn('mSpin','New spinner')}<select data-link aria-label="Existing spinner"><option value="">Existing spinner…</option>${opts('s')}</select>${btn('mCard','New cocktail card')}<select data-link aria-label="Existing cocktail"><option value="">Existing cocktail…</option>${opts('c')}</select>`)}
+return sheet(`<h3>Add under ${esc(I(p.parent).name)}</h3>${btn('mSpin','New spinner')}<select data-link aria-label="Existing spinner"><option value="">Existing spinner…</option>${opts('s')}</select>${btn('mCard','New cocktail card')}<select data-link aria-label="Existing cocktail"><option value="">Existing cocktail…</option>${opts('c')}</select>${btn('close','Cancel','sec')}`)}
 function colorSheet(i){const r=draft.rows[i];pop=null;over.innerHTML=`<div class="veil"></div><div class="sheet" role="dialog"><h3>Sector color</h3><canvas id="cw" width="240" height="240" style="align-self:center;touch-action:none;max-width:100%" aria-label="Color wheel"></canvas><label>Brightness<input type="range" id="br" min="30" max="100" value="95" style="width:100%"></label><div id="sw" style="height:44px;border-radius:12px;background:${r.c}"></div>${btn('colorDone','Use this color','pri')}</div>`;
 const c=$('#cw'),x=c.getContext('2d');let h=250,s=.7;
 const hex=(h,s,v)=>'#'+[5,3,1].map(n=>{const k=(n+h/60)%6;return Math.round(255*v*(1-s*Math.max(0,Math.min(k,4-k,1)))).toString(16).padStart(2,'0')}).join('');
@@ -244,7 +248,7 @@ restart:acts0,editThis:()=>V.n==='card'?editCard(V.id):editSpinner(V.stack.at(-1
 back:()=>{const b=V.back||{n:'board'};go(b)},
 editSel:()=>{const k=pos[sel].k;I(k).t==='c'?editCard(k):editSpinner(k)},
 cutAsk:()=>{pop={k:'cut'};render()},cut:()=>{const p=pos[sel],parent=pos[p.path.slice(0,-1).join('.')].k;mutate(()=>I(parent).sectors.splice(p.path.at(-1),1));go({n:'board'})},
-view:v=>go({n:'card',id:v,back:{n:'board'}}),folder:v=>{pop={k:'folder',t:v};render()},trees:()=>{pop={k:'trees'};render()},close:()=>{if(Date.now()-opened<350)return;pop=null;sel=null;render()},cancel:()=>{pop=pop.k==='del'?{k:'folder',t:pop.t,q:pop.q}:pop.k==='people'?{k:'people'}:null;render()},
+view:v=>go({n:'card',id:v,list:true,back:{n:'board'}}),folder:v=>{pop={k:'folder',t:v};render()},trees:()=>{pop={k:'trees'};render()},close:()=>{if(Date.now()-opened<350)return;pop=null;sel=null;render()},cancel:()=>{pop=pop.k==='del'?{k:'folder',t:pop.t,q:pop.q}:pop.k==='people'?{k:'people'}:null;render()},
 undo,
 pick:v=>{remember(v);go({n:'board'})},newTree:()=>editSpinner(null,{create:true}),
 fEdit:v=>editSpinner(v),delAsk:v=>{pop={k:'del',id:v,t:pop.t,q:pop.q};render()},
