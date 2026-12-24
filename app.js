@@ -90,6 +90,7 @@ const show=(n,x)=>{V={n:'gate',g:n,x};pop=null;sel=null;render()};
 function gate(){const g=V.g,t={login:['Cocktail spinner',btn('signIn','Continue with Google','pri')],loading:['Loading…',''],denied:['Not on the list',`<p>${esc(V.x)} hasn’t been invited yet. Ask the owner to add this address.</p>`+btn('signOut','Use another account','pri')],offline:['Can’t connect','<p>Check your connection and try again.</p>'+btn('retry','Try again','pri')]}[g];
 return`<div class="login"><img src="icon.svg" alt=""><h1>${t[0]}</h1>${t[1]}</div>`}
 function inTree(){const seen=new Set(),walk=k=>{if(seen.has(k)||!I(k))return;seen.add(k);(I(k).sectors||[]).forEach(s=>walk(s.to))};const t=tree();if(t)walk(t.root);return seen}
+const title=s=>s.n||I(s.to).name;
 const reaches=(a,b,seen=new Set())=>a===b||!seen.has(a)&&!!seen.add(a)&&(I(a)?.sectors||[]).some(s=>reaches(s.to,b,seen));
 const ic=p=>`<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const IC={folder:ic('<path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>'),tree:ic('<path d="M12 8v4M6 16v-4h12v4"/><circle cx="12" cy="5" r="3"/><circle cx="6" cy="19" r="3"/><circle cx="18" cy="19" r="3"/>'),undo:ic('<path d="M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3"/>'),pen:ic('<path d="M4 20l1-5L16 4l4 4L9 19z"/>'),snip:ic('<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.5 8L20 17M8.5 16L20 7"/>'),bin:ic('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>')};
@@ -98,10 +99,10 @@ function go(v){V=v;pop=null;sel=null;render();app.scrollTop=0}
 /* board */
 let pos={};
 function layout(){pos={};const t=tree();if(!t)return{w:0,h:0};let x=0,depth=0;
-let count=0;
-const place=(k,path,d,ch,leaf)=>{depth=Math.max(depth,d);const from=x,list=count++>800||leaf||ch.split('>').slice(0,-1).includes(k)?[]:(I(k).sectors||[]).map((s,i)=>({to:s.to,i,end:!(I(s.to).sectors||[]).length}));
+let count=0;const drawn=new Set([t.root]);
+const place=(k,path,d,ch,leaf)=>{depth=Math.max(depth,d);const from=x,list=count++>800||leaf||ch.split('>').slice(0,-1).includes(k)?[]:(I(k).sectors||[]).map((s,i)=>{const end=!(I(s.to).sectors||[]).length||drawn.has(s.to);drawn.add(s.to);return{to:s.to,i,end}});
 const ends=list.filter(s=>s.end),pile=ends.length>6,rows=ends.length>9?5:3,kids=[];
-for(const s of list)if(!(pile&&s.end))kids.push(place(s.to,[...path,s.i],d+1,ch+'>'+s.to));
+for(const s of list)if(!(pile&&s.end))kids.push(place(s.to,[...path,s.i],d+1,ch+'>'+s.to,s.end));
 if(pile){const x0=x;ends.forEach((s,n)=>{const c=ch+'>'+s.to,o=t.off?.[c]||[0,0],p=[...path,s.i];pos[p.join('.')]={k:s.to,path:p,ch:c,pile:true,x:x0+(n/rows|0)*110+66+o[0],y:20+(d+1)*130+n%rows*62+o[1]}});x=x0+Math.ceil(ends.length/rows)*110+10}
 const cx=pile?(from+x)/2:kids.length?(kids[0]+kids.at(-1))/2:(x+=96)-48,o=t.off?.[ch]||[0,0];pos[path.join('.')]={k,path,ch,x:cx+o[0],y:20+d*130+o[1]};return cx};
 place(t.root,[],0,t.root);return{w:x,h:depth*130+90}}
@@ -113,7 +114,7 @@ return`M${x1} ${y1}V${m-r*v}Q${x1} ${m} ${x1+r*d} ${m}H${x2-r*d}Q${x2} ${m} ${x2
 function edgePaths(){return Object.values(pos).filter(p=>p.path.length).map(p=>{const q=pos[p.path.slice(0,-1).join('.')];return`<path d="${p.pile?trunk(q,p):elbow(q.x,q.y+48,p.x,p.y)}"/>`}).join('')}
 function board(){const t=tree(),L=layout(),all=Object.values(pos),X=all.map(p=>p.x),Y=all.map(p=>p.y);
 V.bx=all.length?Math.min(...X)-48:0;V.by=all.length?Math.min(...Y)-20:0;V.w=all.length?Math.max(...X)+48-V.bx:0;V.h=all.length?Math.max(...Y)+70-V.by:0;
-let nodes='';for(const[key,p]of Object.entries(pos)){const it=I(p.k);nodes+=`<button class="node ${it.t==='c'?'c':''} ${sel===key?'sel':''} ${it.name.length>16?'long':''}" style="left:${p.x-42}px;top:${p.y}px" data-node="${key}"><span>${esc(it.name)}</span></button>`}
+let nodes='';for(const[key,p]of Object.entries(pos)){const it=I(p.k);const nm=p.path.length?title(I(pos[p.path.slice(0,-1).join('.')].k).sectors[p.path.at(-1)]):it.name;nodes+=`<button class="node ${it.t==='c'?'c':''} ${sel===key?'sel':''} ${nm.length>16?'long':''}" style="left:${p.x-42}px;top:${p.y}px" data-node="${key}"><span>${esc(nm)}</span></button>`}
 let acts='';if(sel!==null&&pos[sel]){const p=pos[sel];acts=`<div class="tools" style="left:${p.x}px;top:${p.y+56}px">`+btn('editSel',IC.pen,'round',`aria-label="Edit" style="left:${sel?-52:-24}px;top:0"`)+(sel?btn('cutAsk',IC.snip,'round',`aria-label="Cut link" style="left:4px;top:0"`):'')+'</div>'}
 return`<div class="top"><span>${t?esc(I(t.root).name):'No tree yet'}</span>${t?btn('spin','Spin ›'):''}</div><h1>Linkages</h1>
 <div class="board"><div class="grid" style="width:${L.w}px;height:${L.h}px"><svg width="${L.w}" height="${L.h}" fill="none" stroke="#6f6c99" stroke-width="2" style="position:absolute;left:0;top:0"><g id="edges">${edgePaths()}</g><path id="draw" stroke="#5b3fd6" stroke-width="3" stroke-dasharray="7 5"/></svg>${nodes}${acts}</div></div>
@@ -154,7 +155,7 @@ g.querySelectorAll('[data-node]').forEach(n=>n.onclick=e=>{if(e.detail===0){sel=
 const sizePhone=()=>$('#phone').style.setProperty('--k',Math.min(1,(innerHeight-24)/866,(innerWidth-24)/412));
 sizePhone();addEventListener('resize',()=>{sizePhone();if(V.n==='board'){delete V.z;render()}});
 /* editors */
-function editSpinner(k,extra={}){const it=k&&I(k);draft={id:k||null,name:it?it.name:'',theme:it?.theme||'Dusk',rows:it?it.sectors.map(s=>({to:s.to,name:I(s.to).name,w:s.w,c:s.c})):[],...extra};
+function editSpinner(k,extra={}){const it=k&&I(k);draft={id:k||null,name:it?it.name:'',theme:it?.theme||'Dusk',rows:it?it.sectors.map(s=>({to:s.to,n:s.n,name:title(s),w:s.w,c:s.c})):[],...extra};
 if(extra.create)while(draft.rows.length<4)addRow();go({n:'editor',back:V})}
 function addRow(){draft.rows.push({to:null,name:'',w:1,c:shade(draft.theme,draft.rows.length,draft.rows.length+1)})}
 function editor(){const d=draft;return`<div class="top">${btn('back','Cancel')}<span></span>${d.create?'':btn('saveSpin','Save')}</div><h1>${d.create?'New tree':d.id?'Edit spinner':'New spinner'}</h1>
@@ -166,7 +167,7 @@ ${d.themes?Object.entries(GROUPS).map(([g,l])=>`<div style="color:var(--mut)">${
 ${d.rows.map((r,i)=>`<div class="row">${btn('color','','',`aria-label="Color of sector ${i+1}" data-v="${i}" style="background:${r.c}"`)}<input type="text" class="grow" data-row="${i}" value="${esc(r.name)}" placeholder="${d.create?'Sector '+(i+1):r.to?'Name':r.t==='c'?'New card':'New spinner'}" aria-label="${d.create?'Title':'Destination'} ${i+1}">${btn('wd','−','',`data-v="${i}" aria-label="Less weight"`)}<b>${r.w}</b>${btn('wu','+','',`data-v="${i}" aria-label="More weight"`)}${d.create?'':btn('rm','×','',`data-v="${i}" aria-label="Remove sector"`)}</div>`).join('')}
 ${d.create?'':`<div class="row">${btn('addDest','Card','sec grow','data-v="c" aria-label="Add card destination"')}${btn('addDest','Sector','sec grow','data-v="s" aria-label="Add sector"')}</div>`}<div class="act">${d.create?btn('saveSpin','Next','pri'):btn('saveSpin','View linkages','pri','data-v="board"')}</div>`}
 async function saveSpin(toBoard){if(busy)return;const d=draft,name=d.name.trim(),rows=d.rows.filter(r=>r.name.trim());if(!name)return toast('Give the spinner a name.');if(d.create&&!rows.length)return toast('Add at least one sector title.');
-const key=d.id||id();let made='';busy=true;const ok=await mutate(()=>{const sectors=rows.map(r=>{let to=r.to;if(!to||!I(to)){to=id();S.items[to]=mk({id:to,t:r.t==='c'?'c':'s',name:r.name.trim()})}else I(to).name=r.name.trim();return{to,w:r.w,c:r.c}});
+const key=d.id||id();let made='';busy=true;const ok=await mutate(()=>{const sectors=rows.map(r=>{let to=r.to;if(!to||!I(to)){to=id();S.items[to]=mk({id:to,t:r.t==='c'?'c':'s',name:r.name.trim()})}else if(!r.n)I(to).name=r.name.trim();return{to,w:r.w,c:r.c,...(r.n&&r.to===to?{n:r.name.trim()}:{})}});
 S.items[key]=mk({...I(key),id:key,name,sectors,theme:d.theme});if(d.parent&&I(d.parent))attach(d.parent,key);if(d.create){made=id();S.trees.push({id:made,root:key,off:{},position:S.trees.length})}});busy=false;if(!ok)return;if(made)remember(made);
 const back=V.back;if(d.create||d.parent||toBoard)go({n:'board'});else{if(back.n==='spin'){back.res=null;back.rot=0}go(back)}}
 function attach(parent,child){const s=I(parent).sectors;s.push({to:child,w:1,c:shade(I(parent).theme,s.length,s.length+1)})}
@@ -182,7 +183,7 @@ function label(text,deg){const words=text.split(/\s+/);let best={fs:0};
 for(let n=1;n<=Math.min(3,words.length);n++){let cap=Math.max(Math.ceil(text.length/n),...words.map(w=>w.length)),lines;do{lines=[''];for(const w of words)lines.at(-1)&&(lines.at(-1)+' '+w).length>cap?lines.push(w):lines[lines.length-1]=(lines.at(-1)+' '+w).trim();cap++}while(lines.length>n);
 const len=Math.max(...lines.map(l=>[...l].reduce((a,c)=>a+(c>'\u2fff'?1.3:.58),0))),h=lines.length*1.08,T=deg>=150?9:2*Math.tan(deg*Math.PI/360),fs=Math.min(19,114/len,150*T/(h+len*T));
 if(fs>best.fs+.4)best={fs,lines,r:Math.min(151-len*fs/2,Math.max(93,len*fs/2+h*fs/T))}}return best}
-function slice(a,hi){const P=d=>[160+156*Math.sin(d*Math.PI/180),160-156*Math.cos(d*Math.PI/180)];const L=label(I(a.to).name,a.to2-a.from);
+function slice(a,hi){const P=d=>[160+156*Math.sin(d*Math.PI/180),160-156*Math.cos(d*Math.PI/180)];const L=label(title(a),a.to2-a.from);
 const shape=a.to2-a.from>359.9?`<circle cx="160" cy="160" r="156"`:`<path d="M160 160L${P(a.from)}A156 156 0 ${a.to2-a.from>180?1:0} 1 ${P(a.to2)}Z"`;
 return`${shape} fill="${a.c}" ${hi?'stroke="#fff" stroke-width="5"':''}/><text transform="rotate(${a.mid-90} 160 160)" text-anchor="middle" font-size="${L.fs.toFixed(1)}" font-weight="700" fill="${ink(a.c)}">${L.lines.map((l,i)=>`<tspan x="${(160+L.r).toFixed(1)}" y="${(160+L.fs*.35+(i-(L.lines.length-1)/2)*L.fs*1.08).toFixed(1)}">${esc(l)}</tspan>`).join('')}</text>`}
 const spinTop=a=>`<div class="top">${a==='ret'&&V.stack.length<2?'<span></span>':btn(a,ic('<path d="M19 12H5M11 6l-6 6 6 6"/>'),'','aria-label="Back"')}${btn('toBoard',IC.tree,'','aria-label="Linkages"')}</div>`;
@@ -190,7 +191,7 @@ function spin(){const k=V.stack.at(-1),it=I(k),A=arcs(k),r=V.res;
 const head=`${spinTop('ret')}<h1>${esc(it.name)}</h1>`;
 if(!A.length)return head+`<p>Nothing here yet.</p><div class="act">${btn('editThis','Add sectors','pri')}${btn('addCard','Add a card','sec')}${btn('restart','Start over')}</div>`;
 let acts=btn('doSpin','Spin','pri');if(r!==null){const x=I(A[r].to);acts=btn('open',(x.t==='c'?'See “':'Spin “')+esc(x.name)+'”','pri')+btn('doSpin','Spin again','sec')}
-return head+`<div class="ptr"></div><div class="wheel"><svg id="wh" viewBox="0 0 320 320" role="img" aria-label="Wheel: ${esc(A.map(a=>I(a.to).name).join(', '))}" style="transform:rotate(${V.rot}deg)">${A.map(a=>slice(a)).join('')}</svg>
+return head+`<div class="ptr"></div><div class="wheel"><svg id="wh" viewBox="0 0 320 320" role="img" aria-label="Wheel: ${esc(A.map(title).join(', '))}" style="transform:rotate(${V.rot}deg)">${A.map(a=>slice(a)).join('')}</svg>
 ${r===null?'':`<svg viewBox="0 0 320 320" style="transform:rotate(${V.rot}deg);z-index:6;pointer-events:none"><g data-a="open" style="pointer-events:auto;cursor:pointer">${slice(A[r],true)}</g></svg>`}</div>${r===null?'':'<div class="veil"></div>'}<div class="act ${r===null?'':'up'}">${acts}</div>`}
 let spinning=false;
 function doSpin(){if(spinning)return;V.res=null;render();const v=V,A=arcs(V.stack.at(-1));let n=Math.random()*360,i=A.findIndex(a=>n<a.to2);
