@@ -11,7 +11,7 @@ Sunset:['#d7263d','#f46b25','#f0528c','#ffb088'],Berry:['#a4133c','#e8447a','#ff
 const shade=(th,i,n)=>(TH[th]||TH.Dusk)[i===n-1&&n>4&&i%4===0?2:i%4];
 const GROUPS={'Blue and purple':['Dusk','Ocean','Orchid'],'Green, yellow and warm':['Meadow','Citrus','Harvest'],'Red, orange and pink':['Sunset','Berry','Coral']};
 const swatch=n=>`<span style="display:block;width:72px;height:12px;flex:none;border-radius:6px;background:linear-gradient(90deg,${TH[n]})"></span>`;
-const ink=h=>{const n=parseInt(h.slice(1),16);return (n>>16)*.3+(n>>8&255)*.59+(n&255)*.11>140?'#1c1b3a':'#fff'};
+const ink=h=>{const n=parseInt(h.slice(1),16);return (n>>16)*.3+(n>>8&255)*.59+(n&255)*.11>140?'#171717':'#fff'};
 let S={items:{},trees:[],last:decodeURIComponent((document.cookie.match(/(?:^|; )last_tree=([^;]+)/)||[])[1]||'')};
 let hist=[],V={n:'login'},pop=null,sel=null,draft=null,me=null,people=[],version='',busy=false,writing=0,touching=false;
 const I=k=>S.items[k],tree=()=>S.trees.find(t=>t.id===S.last)||S.trees[0];
@@ -88,7 +88,7 @@ me=rows.find(r=>r.email===mail)||null;people=rows;if(!me)return show('denied',ma
 catch(e){if(e.status===401){keep(null);show('login')}else show('offline')}}
 const show=(n,x)=>{V={n:'gate',g:n,x};pop=null;sel=null;render()};
 function gate(){const g=V.g,t={login:['Cocktail spinner',btn('signIn','Continue with Google','pri')],loading:['Loading…',''],denied:['Not on the list',`<p>${esc(V.x)} hasn’t been invited yet. Ask the owner to add this address.</p>`+btn('signOut','Use another account','pri')],offline:['Can’t connect','<p>Check your connection and try again.</p>'+btn('retry','Try again','pri')]}[g];
-return`<div class="login"><img src="icon.svg" alt=""><h1>${t[0]}</h1>${t[1]}</div>`}
+return`<div class="login"><img src="icon.svg?v=4" alt=""><h1>${t[0]}</h1>${t[1]}</div>`}
 function inTree(){const seen=new Set(),walk=k=>{if(seen.has(k)||!I(k))return;seen.add(k);(I(k).sectors||[]).forEach(s=>walk(s.to))};const t=tree();if(t)walk(t.root);return seen}
 const title=s=>s.n||I(s.to).name;
 const reaches=(a,b,seen=new Set())=>a===b||!seen.has(a)&&!!seen.add(a)&&(I(a)?.sectors||[]).some(s=>reaches(s.to,b,seen));
@@ -129,7 +129,7 @@ V.bx=all.length?Math.min(...X)-48:0;V.by=all.length?Math.min(...Y)-20:0;V.w=all.
 let nodes='';for(const[key,p]of Object.entries(pos)){const it=I(p.k);const nm=p.path.length?title(I(pos[p.path.slice(0,-1).join('.')].k).sectors[p.path.at(-1)]):it.name;nodes+=`<button class="node ${it.t==='c'?'c':''} ${sel===key?'sel':''} ${nm.length>16?'long':''}" style="left:${p.x-42}px;top:${p.y}px" data-node="${key}"><span>${esc(nm)}</span></button>`}
 let acts='';if(sel!==null&&pos[sel]){const p=pos[sel];acts=`<div class="tools" style="left:${p.x}px;top:${p.y+56}px">`+btn('editSel',IC.pen,'round',`aria-label="Edit" style="left:${sel?-52:-24}px;top:0"`)+(sel?btn('cutAsk',IC.snip,'round',`aria-label="Cut link" style="left:4px;top:0"`):'')+'</div>'}
 return`<div class="top"><span>${t?esc(I(t.root).name):'No tree yet'}</span>${t?btn('spin','Spin ›'):''}</div><h1>Linkages</h1>
-<div class="board"><div class="grid" style="width:${L.w}px;height:${L.h}px"><svg width="${L.w}" height="${L.h}" fill="none" stroke="#6f6c99" stroke-width="2" style="position:absolute;left:0;top:0"><g id="edges">${edgePaths()}</g><path id="draw" stroke="#5b3fd6" stroke-width="3" stroke-dasharray="7 5"/></svg>${nodes}${acts}</div></div>
+<div class="board"><div class="grid" style="width:${L.w}px;height:${L.h}px"><svg width="${L.w}" height="${L.h}" fill="none" stroke="#8a8a8a" stroke-width="2" style="position:absolute;left:0;top:0"><g id="edges">${edgePaths()}</g><path id="draw" stroke="#171717" stroke-width="3" stroke-dasharray="7 5"/></svg>${nodes}${acts}</div></div>
 <div style="color:var(--mut)">${t?'Tap a node to edit or cut. Drag from a spinner to add a link. Hold a node to drag it around. Pinch to zoom.':'Open My trees to start a new one.'}</div>
 <div class="dock">${btn('folder',IC.glass,'','data-v="c" aria-label="Cocktails"')}${btn('folder',IC.wheel,'','data-v="s" aria-label="Spinners"')}${btn('trees',IC.tree,'','aria-label="My trees"')}${btn('undo',IC.undo,'',`aria-label="Undo" ${hist.length?'':'disabled'}`)}</div>`}
 let opened=0;
