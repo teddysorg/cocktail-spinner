@@ -15,7 +15,9 @@ const ink=h=>{const n=parseInt(h.slice(1),16);return (n>>16)*.3+(n>>8&255)*.59+(
 let S={items:{},trees:[],last:decodeURIComponent((document.cookie.match(/(?:^|; )last_tree=([^;]+)/)||[])[1]||'')};
 let hist=[],V={n:'login'},pop=null,sel=null,draft=null,me=null,people=[],version='',busy=false,writing=0,touching=false;
 const I=k=>S.items[k],tree=()=>S.trees.find(t=>t.id===S.last)||S.trees[0];
-function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(t.x);t.x=setTimeout(()=>t.hidden=true,3000)}
+function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;
+const ph=$('#phone').getBoundingClientRect(),k=ph.width/$('#phone').offsetWidth,by=over.querySelector('.sheet .pri')||over.querySelector('.sheet .sec')||app.querySelector('.act')||app.querySelector('.dock');
+t.style.bottom=Math.min(ph.height/k-140,Math.max(24,by?(ph.bottom-by.getBoundingClientRect().top)/k+12:0))+'px';clearTimeout(t.x);t.x=setTimeout(()=>t.hidden=true,3000)}
 const remember=k=>{S.last=k;document.cookie=`last_tree=${encodeURIComponent(k||'')};max-age=31536000;path=${location.pathname};samesite=lax${location.protocol==='https:'?';secure':''}`};
 const mk=o=>({t:'s',name:'',body:'',img:'',theme:'Dusk',sectors:[],...o});
 const COLS='id,t,name,body,img,theme,sectors,updated_at',TCOLS='id,root,off,position,updated_at';
@@ -171,7 +173,7 @@ function editSpinner(k,extra={}){const it=k&&I(k);draft={id:k||null,name:it?it.n
 if(extra.create)while(draft.rows.length<4)addRow();go({n:'editor',back:V})}
 function addRow(){draft.rows.push({to:null,name:'',w:1,c:shade(draft.theme,draft.rows.length,draft.rows.length+1)})}
 function editor(){const d=draft;return`<div class="top">${btn('back','Cancel')}<span></span>${d.create?'':btn('saveSpin','Save')}</div><h1>${d.create?'New tree':d.id?'Edit spinner':'New spinner'}</h1>
-<label>Spinner name<input type="text" id="nm" value="${esc(d.name)}" placeholder="Pick a spirit"></label>
+<label>Spinner name<input type="text" id="nm" value="${esc(d.name)}" placeholder="Type"></label>
 ${d.create?`<div class="row"><span class="grow">Number of sectors</span>${btn('less','−','','aria-label="Fewer sectors"')}<b>${d.rows.length}</b>${btn('more','+','','aria-label="More sectors"')}</div>`:''}
 ${btn('themes',`<span class="row">${swatch(d.theme)}<span class="grow" style="text-align:left">Theme: ${d.theme}</span><span aria-hidden="true">${d.themes?'▴':'▾'}</span></span>`,'',`aria-expanded="${!!d.themes}" style="padding:0 12px;flex:none"`)}
 ${d.themes?Object.entries(GROUPS).map(([g,l])=>`<div style="color:var(--mut)">${g}</div>${l.map(n=>btn('theme',`<span class="row">${swatch(n)}<span>${n}</span></span>`,'',`data-v="${n}" aria-pressed="${d.theme===n}" style="padding:0 12px;text-align:left;flex:none;${d.theme===n?'border:2px solid var(--ink)':''}"`)).join('')}`).join(''):''}
