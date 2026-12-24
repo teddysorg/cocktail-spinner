@@ -1,0 +1,18 @@
+name: Keep database awake
+# Supabase pauses free databases after about a week without use. This does a few small reads a day.
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          for i in 1 2 3; do
+            curl -fsS --retry 3 -X POST 'https://uwaktpipsjadlbeoomje.supabase.co/rest/v1/rpc/ping' \
+              -H 'apikey: sb_publishable_IFsPRxd52g2LQ6R2mxgDdg_S_j_UhYD' -H 'Content-Type: application/json' -d '{}'
+            sleep 5
+          done
