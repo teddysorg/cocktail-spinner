@@ -88,7 +88,7 @@ me=rows.find(r=>r.email===mail)||null;people=rows;if(!me)return show('denied',ma
 catch(e){if(e.status===401){keep(null);show('login')}else show('offline')}}
 const show=(n,x)=>{V={n:'gate',g:n,x};pop=null;sel=null;render()};
 function gate(){const g=V.g,t={login:['Cocktail spinner',btn('signIn','Continue with Google','pri')],loading:['Loading…',''],denied:['Not on the list',`<p>${esc(V.x)} hasn’t been invited yet. Ask the owner to add this address.</p>`+btn('signOut','Use another account','pri')],offline:['Can’t connect','<p>Check your connection and try again.</p>'+btn('retry','Try again','pri')]}[g];
-return`<div class="login"><img src="icon.svg?v=4" alt=""><h1>${t[0]}</h1>${t[1]}</div>`}
+return`<div class="login"><img src="icon.svg?v=6" alt=""><h1>${t[0]}</h1>${t[1]}</div>`}
 function inTree(){const seen=new Set(),walk=k=>{if(seen.has(k)||!I(k))return;seen.add(k);(I(k).sectors||[]).forEach(s=>walk(s.to))};const t=tree();if(t)walk(t.root);return seen}
 const title=s=>s.n||I(s.to).name;
 const reaches=(a,b,seen=new Set())=>a===b||!seen.has(a)&&!!seen.add(a)&&(I(a)?.sectors||[]).some(s=>reaches(s.to,b,seen));
