@@ -45,10 +45,11 @@ body{overflow:hidden;background:#dedede}
 .login{margin:auto;text-align:center;display:flex;flex-direction:column;gap:16px;align-items:center;width:100%}.login img{width:112px;border-radius:26px}.login button{width:100%}
 .rich,.act{flex:none}.node span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.node.long{font-size:9.5px}
 .links{display:flex;justify-content:space-between;flex-wrap:wrap}.links button{border:0;background:none;color:var(--blue);padding:0 8px}
-button:focus-visible,label:focus-within{outline:3px solid var(--blue);outline-offset:2px}
+button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 button.name{border:0;background:none;text-align:left;padding:4px 0}
 input{accent-color:var(--ink)}input[type=search]::-webkit-search-cancel-button{filter:grayscale(1)}
 .sheet .sec[data-a=close],.pri[data-a=del],.pri[data-a=offPin]{background:var(--badbg);border-color:var(--badbg);color:var(--ink)}
 #nm{flex:none;min-height:48px}
 .pick{position:relative;display:flex;align-items:center;justify-content:center;flex:none;min-height:52px;border:1px solid var(--pri);border-radius:12px;background:#fff;color:var(--pri);font-weight:600;cursor:pointer}.pick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.pick:focus-within{outline:2px solid var(--pri);outline-offset:2px}
 .pin{text-align:center;letter-spacing:.3em;font-weight:600;height:52px;flex:none}.pin::placeholder{letter-spacing:0;font-weight:400}.or{color:var(--mut)}
+label:not(.pick):not(.zoom){display:flex;flex-direction:column;gap:8px;flex:none}.sheet label{margin-top:8px}
