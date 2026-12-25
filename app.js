@@ -101,7 +101,7 @@ const reaches=(a,b,seen=new Set())=>a===b||!seen.has(a)&&!!seen.add(a)&&(I(a)?.s
 const ic=p=>`<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const IC={glass:ic('<path d="M4 5h16l-8 8zM12 13v7M8 20h8M7 8h10"/>'),wheel:ic('<circle cx="12" cy="12" r="9"/><path d="M12 3v18M4.200 7.500l15.600 9M4.200 16.500l15.600-9"/><circle cx="12" cy="12" r="2.500" fill="currentColor"/>'),tree:ic('<path d="M12 8v4M6 16v-4h12v4"/><circle cx="12" cy="5" r="3"/><circle cx="6" cy="19" r="3"/><circle cx="18" cy="19" r="3"/>'),undo:ic('<path d="M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3"/>'),pen:ic('<path d="M4 20l1-5L16 4l4 4L9 19z"/>'),snip:ic('<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.5 8L20 17M8.5 16L20 7"/>'),bin:ic('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>')};
 const btn=(a,l,c='',x='')=>`<button type="button" class="${c}" data-a="${a}" ${x}>${l}</button>`;
-function go(v){V=v;pop=null;sel=null;render();app.scrollTop=0}
+function go(v){V=v;pop=v.pop||null;delete v.pop;sel=null;render();app.scrollTop=0;if(pop?.y)over.querySelector('.sheet').scrollTop=pop.y}
 /* board */
 let pos={};
 function layout(){pos={};const t=tree();if(!t)return{w:0,h:0};let x=0,depth=0;
@@ -228,7 +228,7 @@ const calm=matchMedia('(prefers-reduced-motion: reduce)').matches,w=$('#wh');spi
 if(!calm)w.style.transition='transform 3s cubic-bezier(.15,.7,.1,1)';w.style.transform=`rotate(${rot}deg)`;
 setTimeout(()=>{spinning=false;app.style.pointerEvents='';v.rot=rot;v.res=i;if(V===v)render()},calm?50:3050)}
 /* popovers */
-const row=x=>{const t=inTree();return`<div class="li"><${x.t==='c'?`button type="button" data-a="view" data-v="${x.id}"`:'div'} class="grow name"><b>${esc(x.name)}</b><small>${x.t==='c'?'Card':'Spinner'}${t.has(x.id)?' · in this tree':''}</small></${x.t==='c'?'button':'div'}>${x.t==='s'&&t.has(x.id)?btn('fEdit',IC.pen,'',`data-v="${x.id}" aria-label="Edit ${esc(x.name)}"`):''}${btn('delAsk',IC.bin,'',`data-v="${x.id}" aria-label="Delete ${esc(x.name)}" style="color:var(--bad)"`)}</div>`};
+const row=x=>{const t=inTree();return`<div class="li"><${x.t==='c'?`button type="button" data-a="view" data-v="${x.id}"`:'div'} class="grow name"><b>${esc(x.name)}</b><small>${x.t==='c'?'Card':'Spinner'}${t.has(x.id)?' · in this tree':''}</small></${x.t==='c'?'button':'div'}>${x.t==='c'||t.has(x.id)?btn('fEdit',IC.pen,'',`data-v="${x.id}" aria-label="Edit ${esc(x.name)}"`):''}${btn('delAsk',IC.bin,'',`data-v="${x.id}" aria-label="Delete ${esc(x.name)}" style="color:var(--bad)"`)}</div>`};
 const byName=()=>Object.values(S.items).sort((a,b)=>a.name.localeCompare(b.name));
 function matches(q){const w=q.toLowerCase().split(/\s+/).filter(Boolean),hit=byName().filter(x=>x.t===pop.t).filter(x=>{const h=(x.name+' '+(x.body||'').replace(/<[^>]+>/g,' ')).toLowerCase();return w.every(s=>h.includes(s))});
 const more=similar.q&&similar.q===q.trim()?similar.ids.map(I).filter(x=>x&&x.t===pop.t&&!hit.includes(x)):[];
@@ -261,7 +261,7 @@ cutAsk:()=>{pop={k:'cut'};render()},cut:()=>{const p=pos[sel],parent=pos[p.path.
 view:v=>go({n:'card',id:v,back:{n:'board'}}),folder:v=>{pop={k:'folder',t:v};render()},trees:()=>{pop={k:'trees'};render()},close:()=>{if(Date.now()-opened<350)return;pop=null;sel=null;render()},cancel:()=>{pop=pop.k==='del'?{k:'folder',t:pop.t,q:pop.q}:pop.k==='people'?{k:'people'}:null;render()},
 undo,
 pick:v=>{remember(v);go({n:'board'})},newTree:()=>editSpinner(null,{create:true}),
-fEdit:v=>editSpinner(v),delAsk:v=>{pop={k:'del',id:v,t:pop.t,q:pop.q};render()},
+fEdit:v=>{V={...V,pop:{...pop,y:over.querySelector('.sheet').scrollTop}};I(v).t==='c'?editCard(v):editSpinner(v)},delAsk:v=>{pop={k:'del',id:v,t:pop.t,q:pop.q};render()},
 del:async()=>{if(busy)return;busy=true;const k=pop.id,q=pop.q,ty=pop.t,img=I(k)?.img;try{await queue;await api('/rest/v1/rpc/delete_item',{method:'POST',body:{target:k}});if(img)api('/storage/v1/object/photos/'+img,{method:'DELETE'}).catch(()=>{});hist=[];await pull();if(!S.trees.some(t=>t.id===S.last))remember(S.trees[0]?.id);sel=null;toast('Deleted.')}catch(e){toast('Could not delete. Check your connection.')}busy=false;pop={k:'folder',t:ty,q};render()},
 mSpin:()=>editSpinner(null,{parent:pop.parent}),mCard:()=>editCard(null,pop.parent),
 themes:()=>{draft.themes=!draft.themes;render()},theme:v=>{draft.theme=v;draft.themes=false;draft.rows.forEach((r,i)=>r.c=shade(v,i,draft.rows.length));render()},
