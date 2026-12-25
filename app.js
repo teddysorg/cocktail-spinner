@@ -19,8 +19,8 @@ function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;
 const ph=$('#phone').getBoundingClientRect(),k=ph.width/$('#phone').offsetWidth,by=over.querySelector('.sheet .pri')||over.querySelector('.sheet .sec')||app.querySelector('.act')||app.querySelector('.dock');
 t.style.bottom=Math.min(ph.height/k-140,Math.max(24,by?(ph.bottom-by.getBoundingClientRect().top)/k+12:0))+'px';clearTimeout(t.x);t.x=setTimeout(()=>t.hidden=true,3000)}
 const remember=k=>{S.last=k;document.cookie=`last_tree=${encodeURIComponent(k||'')};max-age=31536000;path=${location.pathname};samesite=lax${location.protocol==='https:'?';secure':''}`};
-const mk=o=>({t:'s',name:'',body:'',img:'',theme:'Dusk',sectors:[],...o});
-const COLS='id,t,name,body,img,theme,sectors,updated_at',TCOLS='id,root,off,position,updated_at';
+const mk=o=>({t:'s',name:'',body:'',img:'',crop:[50,50,1],theme:'Dusk',sectors:[],...o});
+const COLS='id,t,name,body,img,crop,theme,sectors,updated_at',TCOLS='id,root,off,position,updated_at';
 /* server */
 let session=null,refreshing=null;try{session=JSON.parse(localStorage.getItem('session'))}catch(e){}
 function keep(s){session=s&&s.access_token?{access_token:s.access_token,refresh_token:s.refresh_token,until:Date.now()+(s.expires_in-60)*1000}:null;try{session?localStorage.setItem('session',JSON.stringify(session)):localStorage.removeItem('session')}catch(e){}}
@@ -189,12 +189,22 @@ const key=d.id||id();let made='';busy=true;const ok=await mutate(()=>{const sect
 S.items[key]=mk({...I(key),id:key,name,sectors,theme:d.theme});if(d.parent&&I(d.parent))attach(d.parent,key);if(d.create){made=id();S.trees.push({id:made,root:key,off:{},position:S.trees.length})}});busy=false;if(!ok)return;if(made)remember(made);
 const back=V.back;if(d.create||d.parent||toBoard)go({n:'board'});else{if(back.n==='spin'){back.res=null;back.rot=0}go(back)}}
 function attach(parent,child){const s=I(parent).sectors;s.push({to:child,w:1,c:shade(I(parent).theme,s.length,s.length+1)})}
-function editCard(k,parent){const it=k&&I(k);draft={id:k||null,name:it?it.name:'',body:it?it.body:'',img:it?it.img:'',blob:null,url:'',parent};go({n:'cardEdit',back:V})}
+function editCard(k,parent){const it=k&&I(k);draft={id:k||null,name:it?it.name:'',body:it?it.body:'',img:it?it.img:'',crop:[...(it?.crop||[50,50,1])],blob:null,url:'',parent};go({n:'cardEdit',back:V})}
+/* crop = [left-right %, up-down %, zoom] */
+const cropCss=c=>{const[x,y,z]=[0,1,2].map(i=>+c?.[i]||(i>1?1:0));return`object-position:${x}% ${y}%;transform-origin:${x}% ${y}%;transform:scale(${z})`};
+const banner=(c,src,alt)=>`<div class="banner"><img ${src} alt="${alt}" style="${cropCss(c)}" draggable="false"></div>`;
+function wireCrop(){const f=app.querySelector('.banner'),d=draft,zm=$('#zm');if(!f)return;const im=f.firstChild,at=new Map(),lim=(v,a,b)=>Math.round(Math.max(a,Math.min(b,v))*100)/100;f.classList.add('move');
+const draw=()=>{im.style.cssText=cropCss(d.crop);zm.value=d.crop[2]},gap=()=>{const[a,b]=[...at.values()];return b?Math.hypot(a.x-b.x,a.y-b.y):0};
+f.onpointerdown=e=>{f.setPointerCapture(e.pointerId);at.set(e.pointerId,{x:e.clientX,y:e.clientY})};
+f.onpointermove=e=>{const p=at.get(e.pointerId);if(!p||!im.naturalWidth)return;const was=gap(),dx=e.clientX-p.x,dy=e.clientY-p.y,b=f.getBoundingClientRect();p.x=e.clientX;p.y=e.clientY;
+if(at.size>1)d.crop[2]=lim(d.crop[2]*gap()/(was||1),1,4);
+else{const k=Math.max(b.width/im.naturalWidth,b.height/im.naturalHeight)*d.crop[2],w=im.naturalWidth*k-b.width,h=im.naturalHeight*k-b.height;if(w>1)d.crop[0]=lim(d.crop[0]-dx/w*100,0,100);if(h>1)d.crop[1]=lim(d.crop[1]-dy/h*100,0,100)}draw()};
+f.onpointerup=f.onpointercancel=e=>at.delete(e.pointerId);zm.oninput=()=>{d.crop[2]=+zm.value;draw()}}
 function cardEdit(){const d=draft;return`<div class="top">${btn('back','Cancel')}${btn('saveCard','Save')}</div><h1>${d.id?'Edit card':'New card'}</h1><input type="text" id="nm" value="${esc(d.name)}" placeholder="Cocktail name" aria-label="Cocktail name">
-${d.url?`<img class="banner" src="${d.url}" alt="Banner">`:d.img?`<img class="banner" data-photo="${esc(d.img)}" alt="Banner">`:''}<label>Banner photo <input type="file" id="pic" accept="image/*" style="max-width:100%"></label>
+${d.url||d.img?banner(d.crop,d.url?`src="${d.url}"`:`data-photo="${esc(d.img)}"`,'Banner')+`<div class="hint">Drag the photo to choose what shows.</div><label class="zoom">Zoom<input type="range" id="zm" min="1" max="4" step="0.01" value="${+d.crop[2]||1}"></label>`:''}<label>Banner photo <input type="file" id="pic" accept="image/*" style="max-width:100%"></label>
 <div class="row">${[['bold','<b>B</b>'],['italic','<i>I</i>'],['formatBlock','Heading'],['insertUnorderedList','• List']].map(([c,l])=>btn('fmt',l,'grow',`data-v="${c}"`)).join('')}</div>
 <div class="rich" id="body" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Recipe">${clean(d.body)}</div>`}
-function card(){const c=I(V.id);return`${spinTop('back',V.list?btn('editThis',IC.pen,'','aria-label="Edit card"'):'')}<h1>${esc(c.name)}</h1>${c.img?`<img class="banner" data-photo="${esc(c.img)}" alt="${esc(c.name)}">`:''}<div class="rich">${clean(c.body)||'No recipe yet.'}</div><div class="act">${btn('restart','Start over','pri')}</div>`}
+function card(){const c=I(V.id);return`${spinTop('back',btn('editThis',IC.pen,'','aria-label="Edit card"'))}<h1>${esc(c.name)}</h1>${c.img?banner(c.crop,`data-photo="${esc(c.img)}"`,esc(c.name)):''}<div class="rich">${clean(c.body)||'No recipe yet.'}</div><div class="act">${btn('restart','Start over','pri')}</div>`}
 /* spinning */
 function arcs(k){const s=I(k).sectors,tot=s.reduce((a,r)=>a+r.w,0);let a=0;return s.map(r=>{const from=a;a+=r.w/tot*360;return{...r,from,to2:a,mid:(from+a)/2}})}
 function label(text,deg){const words=text.split(/\s+/);let best={fs:0};
@@ -240,7 +250,7 @@ const g=x.createRadialGradient(120,120,0,120,120,118);g.addColorStop(0,'#fff');g
 const set=()=>{r.c=hex(h,s,$('#br').value/100);$('#sw').style.background=r.c};
 const pick=e=>{const b=c.getBoundingClientRect(),dx=(e.clientX-b.left)/b.width-.5,dy=(e.clientY-b.top)/b.height-.5;h=(Math.atan2(dy,dx)*180/Math.PI+360)%360;s=Math.min(1,Math.hypot(dx,dy)*2);set()};
 c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);pick(e)};c.onpointermove=e=>{if(e.buttons)pick(e)};$('#br').oninput=set}
-function render(){app.classList.toggle('onboard',V.n==='board');app.innerHTML={board,editor,cardEdit,card,spin,gate}[V.n]();over.innerHTML=popup();if(V.n==='board')wireBoard();app.querySelectorAll('[data-photo]').forEach(i=>photo(i.dataset.photo).then(u=>i.src=u).catch(()=>i.remove()))}
+function render(){app.classList.toggle('onboard',V.n==='board');app.innerHTML={board,editor,cardEdit,card,spin,gate}[V.n]();over.innerHTML=popup();if(V.n==='board')wireBoard();if(V.n==='cardEdit')wireCrop();app.querySelectorAll('[data-photo]').forEach(i=>photo(i.dataset.photo).then(u=>i.src=u).catch(()=>i.remove()))}
 const acts={
 spin:()=>go({n:'spin',stack:[tree().root],res:null,rot:0}),toBoard:()=>go({n:'board'}),ret:()=>go(V.stack.length>1?{n:'spin',stack:V.stack.slice(0,-1),res:null,rot:0}:{n:'board'}),doSpin,
 open:()=>{const k=V.stack.at(-1),to=I(k).sectors[V.res].to;if(I(to).t==='c')go({n:'card',id:to,back:{...V,res:null,rot:0}});else go({n:'spin',stack:[...V.stack,to],res:null,rot:0})},
@@ -248,7 +258,7 @@ restart:acts0,editThis:()=>V.n==='card'?editCard(V.id):editSpinner(V.stack.at(-1
 back:()=>{const b=V.back||{n:'board'};go(b)},
 editSel:()=>{const k=pos[sel].k;I(k).t==='c'?editCard(k):editSpinner(k)},
 cutAsk:()=>{pop={k:'cut'};render()},cut:()=>{const p=pos[sel],parent=pos[p.path.slice(0,-1).join('.')].k;mutate(()=>I(parent).sectors.splice(p.path.at(-1),1));go({n:'board'})},
-view:v=>go({n:'card',id:v,list:true,back:{n:'board'}}),folder:v=>{pop={k:'folder',t:v};render()},trees:()=>{pop={k:'trees'};render()},close:()=>{if(Date.now()-opened<350)return;pop=null;sel=null;render()},cancel:()=>{pop=pop.k==='del'?{k:'folder',t:pop.t,q:pop.q}:pop.k==='people'?{k:'people'}:null;render()},
+view:v=>go({n:'card',id:v,back:{n:'board'}}),folder:v=>{pop={k:'folder',t:v};render()},trees:()=>{pop={k:'trees'};render()},close:()=>{if(Date.now()-opened<350)return;pop=null;sel=null;render()},cancel:()=>{pop=pop.k==='del'?{k:'folder',t:pop.t,q:pop.q}:pop.k==='people'?{k:'people'}:null;render()},
 undo,
 pick:v=>{remember(v);go({n:'board'})},newTree:()=>editSpinner(null,{create:true}),
 fEdit:v=>editSpinner(v),delAsk:v=>{pop={k:'del',id:v,t:pop.t,q:pop.q};render()},
@@ -261,7 +271,7 @@ color:v=>colorSheet(+v),colorDone:()=>render(),saveSpin:v=>saveSpin(v==='board')
 fmt:v=>{$('#body').focus();document.execCommand(v,false,v==='formatBlock'?'h3':null)},
 saveCard:async()=>{const d=draft;if(busy)return;if(!d.name.trim())return toast('Give the cocktail a name.');d.body=clean($('#body').innerHTML);busy=true;const k=d.id||id();
 try{if(d.blob){const p=id()+'.jpg';await upload(p,d.blob);photos.set(p,d.url);d.img=p;d.blob=null}}catch(e){busy=false;return toast('The photo could not be saved. Check your connection and try again.')}
-const ok=await mutate(()=>{S.items[k]=mk({...I(k),id:k,t:'c',name:d.name.trim(),body:d.body,img:d.img});if(d.parent&&I(d.parent))attach(d.parent,k)});busy=false;if(!ok)return;
+const ok=await mutate(()=>{S.items[k]=mk({...I(k),id:k,t:'c',name:d.name.trim(),body:d.body,img:d.img,crop:d.crop});if(d.parent&&I(d.parent))attach(d.parent,k)});busy=false;if(!ok)return;
 const b=V.back;if(d.parent&&b.n==='spin'){b.res=null;b.rot=0}go(d.parent&&b.n==='board'?{n:'board'}:b)},
 signIn,signOut,retry:()=>start(),people:()=>{pop={k:'people'};render()},
 invite:async()=>{const m=$('#invite').value.trim().toLowerCase();if(!/^\S+@\S+\.\S+$/.test(m))return toast('Enter a full email address.');try{await api('/rest/v1/members',{method:'POST',body:{email:m}});people.push({email:m,is_owner:false});render();toast('Added.')}catch(e){toast(e.status===409?'Already on the list.':'Could not add that address.')}},
@@ -273,7 +283,7 @@ document.addEventListener('input',e=>{const t=e.target;if(t.id==='nm')draft.name
 document.addEventListener('paste',e=>{if(e.target.closest?.('[contenteditable]')){e.preventDefault();document.execCommand('insertText',false,e.clipboardData.getData('text/plain'))}});
 document.addEventListener('change',e=>{const t=e.target;
 if(t.hasAttribute('data-link')&&t.value){mutate(()=>attach(pop.parent,t.value));go({n:'board'})}
-if(t.id==='pic'&&t.files[0]){const d=draft,im=new Image();d.body=$('#body').innerHTML;im.onload=()=>{const k=Math.min(1,900/im.width),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);c.toBlob(b=>{d.blob=b;d.url=URL.createObjectURL(b);URL.revokeObjectURL(im.src);if(draft===d&&V.n==='cardEdit')render()},'image/jpeg',.8)};im.onerror=()=>toast('That photo could not be read. Try a JPEG or PNG.');im.src=URL.createObjectURL(t.files[0])}});
+if(t.id==='pic'&&t.files[0]){const d=draft,im=new Image();d.body=$('#body').innerHTML;im.onload=()=>{const k=Math.min(1,900/im.width),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);c.toBlob(b=>{d.blob=b;d.crop=[50,50,1];d.url=URL.createObjectURL(b);URL.revokeObjectURL(im.src);if(draft===d&&V.n==='cardEdit')render()},'image/jpeg',.8)};im.onerror=()=>toast('That photo could not be read. Try a JPEG or PNG.');im.src=URL.createObjectURL(t.files[0])}});
 addEventListener('pointerdown',()=>touching=true,true);for(const e of['pointerup','pointercancel'])addEventListener(e,()=>touching=false,true);
 document.addEventListener('visibilitychange',sync);setInterval(sync,20000);
 start();
