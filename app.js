@@ -106,7 +106,7 @@ function inTree(){const seen=new Set(),walk=k=>{if(seen.has(k)||!I(k))return;see
 const title=s=>s.n||I(s.to).name;
 const reaches=(a,b,seen=new Set())=>a===b||!seen.has(a)&&!!seen.add(a)&&(I(a)?.sectors||[]).some(s=>reaches(s.to,b,seen));
 const ic=p=>`<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
-const IC={glass:ic('<path d="M4 5h16l-8 8zM12 13v7M8 20h8M7 8h10"/>'),wheel:ic('<circle cx="12" cy="12" r="9"/><path d="M12 3v18M4.200 7.500l15.600 9M4.200 16.500l15.600-9"/><circle cx="12" cy="12" r="2.500" fill="currentColor"/>'),tree:ic('<path d="M12 8v4M6 16v-4h12v4"/><circle cx="12" cy="5" r="3"/><circle cx="6" cy="19" r="3"/><circle cx="18" cy="19" r="3"/>'),undo:ic('<path d="M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3"/>'),pen:ic('<path d="M4 20l1-5L16 4l4 4L9 19z"/>'),snip:ic('<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.5 8L20 17M8.5 16L20 7"/>'),bin:ic('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>')};
+const IC={glass:ic('<path d="M4 5h16l-8 8zM12 13v7M8 20h8M7 8h10"/>'),wheel:ic('<circle cx="12" cy="12" r="9"/><path d="M12 3v18M4.200 7.500l15.600 9M4.200 16.500l15.600-9"/><circle cx="12" cy="12" r="2.500" fill="currentColor"/>'),tree:ic('<path d="M12 8v4M6 16v-4h12v4"/><circle cx="12" cy="5" r="3"/><circle cx="6" cy="19" r="3"/><circle cx="18" cy="19" r="3"/>'),undo:ic('<path d="M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3"/>'),play:ic('<path d="M8 5l11 7-11 7z" fill="currentColor"/>'),pen:ic('<path d="M4 20l1-5L16 4l4 4L9 19z"/>'),snip:ic('<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.5 8L20 17M8.5 16L20 7"/>'),bin:ic('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>')};
 const btn=(a,l,c='',x='')=>`<button type="button" class="${c}" data-a="${a}" ${x}>${l}</button>`;
 function go(v){V=v;pop=v.pop||null;delete v.pop;sel=null;render();app.scrollTop=0;if(pop?.y)over.querySelector('.sheet').scrollTop=pop.y}
 /* board */
@@ -140,15 +140,16 @@ function edgePaths(){return Object.values(pos).filter(p=>p.path.length).map(p=>{
 function board(){const t=tree(),L=layout(),all=Object.values(pos),X=all.map(p=>p.x),Y=all.map(p=>p.y);
 V.bx=all.length?Math.min(...X)-48:0;V.by=all.length?Math.min(...Y)-20:0;V.w=all.length?Math.max(...X)+48-V.bx:0;V.h=all.length?Math.max(...Y)+70-V.by:0;
 let nodes='';for(const[key,p]of Object.entries(pos)){const it=I(p.k);const nm=p.path.length?title(I(pos[p.path.slice(0,-1).join('.')].k).sectors[p.path.at(-1)]):it.name;nodes+=`<button class="node ${it.t==='c'?'c':''} ${sel===key?'sel':''} ${nm.length>16?'long':''}" style="left:${p.x-42}px;top:${p.y}px" data-node="${key}"><span>${esc(nm)}</span></button>`}
-let acts='';if(sel!==null&&pos[sel]){const p=pos[sel];acts=`<div class="tools" style="left:${p.x}px;top:${p.y+56}px">`+btn('editSel',IC.pen,'round',`aria-label="Edit" style="left:${sel?-52:-24}px;top:0"`)+(sel?btn('cutAsk',IC.snip,'round',`aria-label="Cut link" style="left:4px;top:0"`):'')+'</div>'}
+let acts='';if(sel!==null&&pos[sel]){const p=pos[sel],b=[[IC.pen,'editSel','Edit']];if(I(p.k).sectors.length)b.unshift([IC.play,'playSel','Spin from here']);if(sel)b.push([IC.snip,'cutAsk','Cut link']);
+acts=`<div class="tools" data-half="${b.length*28}" style="left:${p.x}px;top:${p.y+56}px">`+b.map(([c,a,l],n)=>btn(a,c,'round',`aria-label="${l}" style="left:${n*56-b.length*28+4}px;top:0"`)).join('')+'</div>'}
 return`<div class="top"><span>${t?esc(I(t.root).name):'No tree yet'}</span>${t?btn('spin','Spin ›'):''}</div><h1>Linkages</h1>
 <div class="board"><div class="grid" style="width:${L.w}px;height:${L.h}px"><svg width="${L.w}" height="${L.h}" fill="none" stroke="#8a8a8a" stroke-width="2" style="position:absolute;left:0;top:0"><g id="edges">${edgePaths()}</g><path id="draw" stroke="#171717" stroke-width="3" stroke-dasharray="7 5"/></svg>${nodes}${acts}</div></div>
-<div style="color:var(--mut)">${t?'Tap a node to edit or cut. Drag from a spinner to add a link. Hold a node to drag it around. Pinch to zoom.':'Open My trees to start a new one.'}</div>
+<div style="color:var(--mut)">${t?'Tap a node to spin from it, edit or cut. Drag from a spinner to add a link. Hold a node to drag it around. Pinch to zoom.':'Open My trees to start a new one.'}</div>
 <div class="dock">${btn('folder',IC.glass,'','data-v="c" aria-label="Cocktails"')}${btn('folder',IC.wheel,'','data-v="s" aria-label="Spinners"')}${btn('trees',IC.tree,'','aria-label="My trees"')}${btn('undo',IC.undo,'',`aria-label="Undo" ${hist.length?'':'disabled'}`)}</div>`}
 let opened=0;
 function newLink(path){opened=Date.now();const p=pos[path];if(!p||I(p.k).t!=='s')return;pop={k:'menu',parent:p.k};sel=path;render()}
 function place(){const bd=$('.board'),g=$('.grid'),{z,x,y}=V;g.style.transform=`translate(${x}px,${y}px) scale(${z})`;
-bd.style.backgroundSize=`${20*z}px ${20*z}px`;bd.style.backgroundPosition=`${x}px ${y}px`;const t=$('.tools');if(t)t.style.transform=`scale(${1/z})`}
+bd.style.backgroundSize=`${20*z}px ${20*z}px`;bd.style.backgroundPosition=`${x}px ${y}px`;const t=$('.tools');if(t){const c=x+parseFloat(t.style.left)*z,h=+t.dataset.half+4,w=bd.clientWidth,go=c<0||c>w?0:Math.max(h,Math.min(w-h,c))-c,up=y+parseFloat(t.style.top)*z+52>bd.clientHeight?-56*z-56:0;t.style.transform=`translate(${go/z}px,${up/z}px) scale(${1/z})`}}
 function fit(){const bd=$('.board'),w=bd.clientWidth,h=bd.clientHeight;V.z=Math.min(1.2,(w-24)/(V.w||1),(h-40)/(V.h||1));V.x=(w-V.w*V.z)/2-V.bx*V.z;V.y=20-V.by*V.z}
 const K=()=>$('#phone').getBoundingClientRect().width/$('#phone').offsetWidth;
 function zoom(f,cx,cy){const r=$('.board').getBoundingClientRect(),k=K(),px=(cx-r.left)/k,py=(cy-r.top)/k,z=Math.max(.2,Math.min(3,V.z*f));V.x=px-(px-V.x)*z/V.z;V.y=py-(py-V.y)*z/V.z;V.z=z;place()}
@@ -259,7 +260,7 @@ const pick=e=>{const b=c.getBoundingClientRect(),dx=(e.clientX-b.left)/b.width-.
 c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);pick(e)};c.onpointermove=e=>{if(e.buttons)pick(e)};$('#br').oninput=set}
 function render(){app.classList.toggle('onboard',V.n==='board');app.innerHTML={board,editor,cardEdit,card,spin,gate}[V.n]();over.innerHTML=popup();if(V.n==='board')wireBoard();if(V.n==='cardEdit')wireCrop();app.querySelectorAll('[data-photo]').forEach(i=>photo(i.dataset.photo).then(u=>i.src=u).catch(()=>i.remove()))}
 const acts={
-spin:()=>go({n:'spin',stack:[tree().root],res:null,rot:0}),toBoard:()=>go({n:'board'}),ret:()=>go(V.stack.length>1?{n:'spin',stack:V.stack.slice(0,-1),res:null,rot:0}:{n:'board'}),doSpin,
+spin:()=>spinFrom(tree().root),playSel:()=>spinFrom(pos[sel].k),toBoard:()=>go({n:'board'}),ret:()=>go(V.stack.length>1?{n:'spin',stack:V.stack.slice(0,-1),res:null,rot:0}:{n:'board'}),doSpin,
 open:()=>{const k=V.stack.at(-1),to=I(k).sectors[V.res].to;if(I(to).t==='c')go({n:'card',id:to,back:{...V,res:null,rot:0}});else go({n:'spin',stack:[...V.stack,to],res:null,rot:0})},
 restart:acts0,editThis:()=>V.n==='card'?editCard(V.id):editSpinner(V.stack.at(-1)),addCard:()=>editCard(null,V.stack.at(-1)),
 back:()=>{const b=V.back||{n:'board'};go(b)},
@@ -283,7 +284,9 @@ const b=V.back;if(d.parent&&b.n==='spin'){b.res=null;b.rot=0}go(d.parent&&b.n===
 signIn,signOut,retry:()=>start(),guest:async()=>{try{const on=await json('/rest/v1/rpc/pin_is_set',{method:'POST',body:{}});pop={k:'guest',on};render()}catch(e){toast('Can’t connect. Try again.')}},
 savePin:async()=>{const p=$('#npin').value;if(!/^\d{4}$/.test(p))return toast('Enter 4 digits.');if(busy)return;busy=true;try{await api('/rest/v1/rpc/set_pin',{method:'POST',body:{new_pin:p}});pop=null;render();toast('PIN saved.')}catch(e){toast(e.status===400?'That PIN is too easy to guess. Pick another.':'Not saved. Check your connection and try again.')}busy=false},
 offAsk:()=>{pop={...pop,off:true};render()},offPin:async()=>{try{await api('/rest/v1/rpc/set_pin',{method:'POST',body:{new_pin:''}});pop=null;render();toast('PIN turned off.')}catch(e){toast('Could not turn it off. Check your connection.')}}};
-function acts0(){const t=tree();go({n:'spin',stack:[t.root],res:null,rot:0})}
+/* Start over goes back to wherever this round began */
+let began=null;function spinFrom(k){began=k;go({n:'spin',stack:[k],res:null,rot:0})}
+function acts0(){spinFrom(I(began)?.sectors.length?began:tree().root)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)acts[b.dataset.a](b.dataset.v)});
 document.addEventListener('mousedown',e=>{if(e.target.closest('[data-a=fmt]'))e.preventDefault()});
 document.addEventListener('input',e=>{const t=e.target;if(t.classList.contains('pin')){t.value=t.value.replace(/\D/g,'');if(t.id==='pin'&&t.value.length===4)enterPin(t.value);return}if(t.id==='nm')draft.name=t.value;else if(t.dataset.row)draft.rows[t.dataset.row].name=t.value;else if(t.id==='q'){pop.q=t.value;$('#list').innerHTML=matches(t.value);ask(t.value)}});
