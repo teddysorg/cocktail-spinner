@@ -13,7 +13,7 @@ const GROUPS={'Blue and purple':['Dusk','Ocean','Orchid'],'Green, yellow and war
 const swatch=n=>`<span style="display:block;width:72px;height:12px;flex:none;border-radius:6px;background:linear-gradient(90deg,${TH[n]})"></span>`;
 const ink=h=>{const n=parseInt(h.slice(1),16);return (n>>16)*.3+(n>>8&255)*.59+(n&255)*.11>140?'#171717':'#fff'};
 let S={items:{},trees:[],last:decodeURIComponent((document.cookie.match(/(?:^|; )last_tree=([^;]+)/)||[])[1]||'')};
-let hist=[],V={n:'login'},pop=null,sel=null,draft=null,me=null,people=[],version='',busy=false,writing=0,touching=false;
+let hist=[],V={n:'login'},pop=null,sel=null,draft=null,me=null,version='',busy=false,writing=0,touching=false;
 const I=k=>S.items[k],tree=()=>S.trees.find(t=>t.id===S.last)||S.trees[0];
 function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;
 const ph=$('#phone').getBoundingClientRect(),k=ph.width/$('#phone').offsetWidth,by=over.querySelector('.sheet .pri')||over.querySelector('.sheet .sec')||app.querySelector('.act')||app.querySelector('.dock');
@@ -39,11 +39,17 @@ const d=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().en
 location.href=viaSB?`${SB}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(here)}&code_challenge=${b(d)}&code_challenge_method=s256`
 :'https://accounts.google.com/o/oauth2/v2/auth?'+new URLSearchParams({client_id:GID,redirect_uri:here,response_type:'id_token',scope:'openid email profile',nonce:[...d].map(x=>x.toString(16).padStart(2,'0')).join(''),prompt:'select_account'})}
 function signOut(){if(session)fetch(SB+'/auth/v1/logout?scope=local',{method:'POST',headers:{apikey:SBKEY,Authorization:'Bearer '+session.access_token}}).catch(()=>{});keep(null);me=null;hist=[];S.items={};S.trees=[];version='';photos.forEach(u=>URL.revokeObjectURL(u));photos.clear();show('login')}
+const tidy=x=>{x.theme=TH[x.theme]?x.theme:'Dusk';x.sectors=x.sectors.map((s,i)=>({...s,w:Math.max(1,Math.min(9,Math.round(+s.w)||1)),c:/^#[0-9a-f]{6}$/i.test(s.c)?s.c:shade(x.theme,i,x.sectors.length)}));return x};
+const steady=t=>{t.off=Object.fromEntries(Object.entries(t.off||{}).map(([k,o])=>[k,[+o?.[0]||0,+o?.[1]||0]]));return t};
+/* a right PIN signs this device in as a guest until the PIN is changed */
+let trying=false;async function enterPin(p){if(trying)return;trying=true;$('#pin').disabled=true;let e='Can’t connect. Try again.';
+try{const r=await fetch(SB+'/functions/v1/pin',{method:'POST',headers:{apikey:SBKEY,'Content-Type':'application/json'},body:JSON.stringify({pin:p})}),d=await r.json();if(r.ok){keep(d);trying=false;return start()}e={wrong:'That PIN isn’t right.',wait:'Too many wrong tries. Try again later.',off:'No PIN has been set yet.'}[d.error]||e}catch(x){}
+trying=false;const i=$('#pin');if(i){i.disabled=false;i.value='';i.focus();$('.or').textContent=e}}
 async function pull(){const[v,items,trees]=await Promise.all([json('/rest/v1/rpc/library_version',{method:'POST',body:{}}),json(`/rest/v1/items?select=${COLS}&order=name&limit=5000`),json(`/rest/v1/trees?select=${TCOLS}&order=position,updated_at`)]);
-version=v;S.items=Object.fromEntries(items.map(x=>[x.id,x]));items.forEach(x=>x.sectors=x.sectors.filter(s=>S.items[s.to]));S.trees=trees.filter(t=>S.items[t.root])}
+version=v;S.items=Object.fromEntries(items.map(x=>[x.id,tidy(x)]));items.forEach(x=>x.sectors=x.sectors.filter(s=>S.items[s.to]));S.trees=trees.filter(t=>S.items[t.root]).map(steady)}
 /* pick up other people's changes while nothing is being edited */
 async function sync(){if(!me||document.hidden||writing||busy||spinning||touching||pop||sel!==null||!['board','spin','card'].includes(V.n))return;
-try{const v=await json('/rest/v1/rpc/library_version',{method:'POST',body:{}});if(v===version||writing||pop||sel!==null||spinning||touching)return;const at=V;await pull();if(V!==at||pop||sel!==null||spinning||touching)return;
+try{const v=await json('/rest/v1/rpc/library_version',{method:'POST',body:{}});if(v===null)return start();if(v===version||writing||pop||sel!==null||spinning||touching)return;const at=V;await pull();if(V!==at||pop||sel!==null||spinning||touching)return;
 if((V.stack||[]).concat(V.id||[]).some(k=>!I(k)))return go({n:'board'});if(V.n==='spin')V.res=null;render()}catch(e){}}
 const strip=o=>{const{updated_at,...r}=o;return JSON.stringify(r)};
 const index=l=>Object.fromEntries(l.map(t=>[t.id,t]));
@@ -89,11 +95,12 @@ if(u.has('id_token')||u.has('code')||u.has('error')){history.replaceState(null,'
 if(u.has('error'))toast('Google sign-in did not finish. '+(u.get('error_description')||''));
 else if(v)try{await(u.has('id_token')?token('id_token',{provider:'google',id_token:u.get('id_token'),nonce:v}):token('pkce',{auth_code:u.get('code'),code_verifier:v}))}catch(e){viaSB=u.has('id_token');toast('Google sign-in did not finish. Try again.')}}
 if(!session)return show('login');show('loading');
-try{const rows=await json('/rest/v1/members?select=email,is_owner&order=added_at');const mail=JSON.parse(decodeURIComponent(escape(atob(session.access_token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))))).email.toLowerCase();
-me=rows.find(r=>r.email===mail)||null;people=rows;if(!me)return show('denied',mail);await pull();V={n:'board'};pop={k:'trees'};render();learn()}
+try{me=await json('/rest/v1/rpc/my_access',{method:'POST',body:{}});if(!me){const u=JSON.parse(decodeURIComponent(escape(atob(session.access_token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')))));
+if(u.app_metadata?.providers?.includes('google'))return show('denied',u.email);keep(null);show('login');return toast('The PIN has changed. Enter the new one.')}
+await pull();V={n:'board'};pop={k:'trees'};render();learn()}
 catch(e){if(e.status===401){keep(null);show('login')}else show('offline')}}
 const show=(n,x)=>{V={n:'gate',g:n,x};pop=null;sel=null;render()};
-function gate(){const g=V.g,t={login:['Cocktail spinner',btn('signIn','Continue with Google','pri')],loading:['Loading…',''],denied:['Not on the list',`<p>${esc(V.x)} hasn’t been invited yet. Ask the owner to add this address.</p>`+btn('signOut','Use another account','pri')],offline:['Can’t connect','<p>Check your connection and try again.</p>'+btn('retry','Try again','pri')]}[g];
+function gate(){const g=V.g,t={login:['Cocktail spinner',btn('signIn','Continue with Google','pri')+`<div class="or" role="status">or</div><input type="text" id="pin" class="pin" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="Enter PIN" aria-label="4-digit PIN">`],loading:['Loading…',''],denied:['Use the PIN instead',`<p>${esc(V.x)} can’t sign in with Google here. Ask for the 4-digit PIN.</p>`+btn('signOut','Enter PIN','pri')],offline:['Can’t connect','<p>Check your connection and try again.</p>'+btn('retry','Try again','pri')]}[g];
 return`<div class="login"><img src="icon.svg?v=6" alt=""><h1>${t[0]}</h1>${t[1]}</div>`}
 function inTree(){const seen=new Set(),walk=k=>{if(seen.has(k)||!I(k))return;seen.add(k);(I(k).sectors||[]).forEach(s=>walk(s.to))};const t=tree();if(t)walk(t.root);return seen}
 const title=s=>s.n||I(s.to).name;
@@ -235,8 +242,8 @@ const more=similar.q&&similar.q===q.trim()?similar.ids.map(I).filter(x=>x&&x.t==
 return hit.map(row).join('')+(more.length?`<div style="color:var(--mut);padding-top:12px">Similar</div>${more.map(row).join('')}`:'')||'<p>No matches.</p>'}
 const modal=(h,t,ok,a)=>`<div class="veil" style="z-index:6"></div><div class="sheet modal" role="dialog"><h3>${h}</h3><div>${t}</div>${btn(a,ok,'pri')}${btn('cancel','Cancel','sec')}</div>`;
 function popup(){const p=pop;if(!p)return'';const sheet=h=>`<div class="veil" data-a="close"></div><div class="sheet" role="dialog">${h}</div>`;
-if(p.k==='trees')return sheet('<h3>My trees</h3>'+S.trees.map(t=>btn('pick',esc(I(t.root).name),'',`data-v="${t.id}" style="${t.id===S.last?'border:2px solid var(--pri)':''}"`)).join('')+btn('newTree','+ New tree','sec')+`<div class="links">${me?.is_owner?btn('people','People'):''}${btn('signOut','Sign out')}</div>`);
-if(p.k==='people')return sheet('<h3>People</h3><div>Only these Google accounts can sign in. Everyone here can edit drinks and spinners.</div>'+people.map(m=>`<div class="li"><div class="grow" style="overflow-wrap:anywhere">${esc(m.email)}${m.is_owner?'<small>Owner</small>':''}</div>${m.is_owner?'':btn('unAsk',IC.bin,'',`data-v="${esc(m.email)}" aria-label="Remove ${esc(m.email)}" style="color:var(--bad)"`)}</div>`).join('')+'<label>Google email<input type="text" id="invite" inputmode="email" autocapitalize="off" autocorrect="off"></label>'+btn('invite','Add person','pri'))+(p.rm?modal('Remove this person?',`${esc(p.rm)} will lose access right away.`,'Remove','uninvite'):'');
+if(p.k==='trees')return sheet('<h3>My trees</h3>'+S.trees.map(t=>btn('pick',esc(I(t.root).name),'',`data-v="${t.id}" style="${t.id===S.last?'border:2px solid var(--pri)':''}"`)).join('')+btn('newTree','+ New tree','sec')+`<div class="links">${me==='owner'?btn('guest','Guest PIN'):''}${btn('signOut','Sign out')}</div>`);
+if(p.k==='guest')return sheet(`<h3>Guest PIN</h3><div>${p.on?'A PIN is set. Anyone who has it can sign in and edit drinks and spinners.':'No PIN is set, so only you can sign in. Anyone you give it to can edit drinks and spinners.'}</div><label>${p.on?'New PIN':'4-digit PIN'}<input type="text" id="npin" class="pin" inputmode="numeric" maxlength="4" autocomplete="off"></label>${p.on?'<div class="hint">Changing it signs out everyone who used the old one.</div>':''}${btn('savePin','Save PIN','pri')}${p.on?btn('offAsk','Turn off PIN'):''}${btn('close','Cancel','sec')}`)+(p.off?modal('Turn off the PIN?','Everyone who used it will be signed out.','Turn off','offPin'):'');
 if(p.k==='folder'||p.k==='del'){let h=sheet(`<h3>${p.t==='c'?'Cocktails':'Spinners'}</h3><input type="search" id="q" placeholder="Search by name or vibe" aria-label="Search" value="${esc(p.q||'')}"><div id="list">${matches(p.q||'')}</div>`);
 if(p.k==='del'){const x=I(p.id),isRoot=S.trees.some(t=>t.root===p.id);h+=modal(`Delete ${esc(x.name)}?`,`This removes the ${x.t==='c'?'card':'spinner'} for everyone, from every tree${isRoot?', including the tree that starts with it':''}. This can’t be undone.`,'Delete','del')}return h}
 if(p.k==='cut'){const x=I(pos[sel].k);return modal('Cut this link?',`The ${esc(x.name)} ${x.t==='c'?'card':'spinner'} stays saved. You can find it any time under ${x.t==='c'?'the glass':'the spinner'} button.`,'Cut link','cut')}
@@ -258,7 +265,7 @@ restart:acts0,editThis:()=>V.n==='card'?editCard(V.id):editSpinner(V.stack.at(-1
 back:()=>{const b=V.back||{n:'board'};go(b)},
 editSel:()=>{const k=pos[sel].k;I(k).t==='c'?editCard(k):editSpinner(k)},
 cutAsk:()=>{pop={k:'cut'};render()},cut:()=>{const p=pos[sel],parent=pos[p.path.slice(0,-1).join('.')].k;mutate(()=>I(parent).sectors.splice(p.path.at(-1),1));go({n:'board'})},
-view:v=>go({n:'card',id:v,back:{n:'board'}}),folder:v=>{pop={k:'folder',t:v};render()},trees:()=>{pop={k:'trees'};render()},close:()=>{if(Date.now()-opened<350)return;pop=null;sel=null;render()},cancel:()=>{pop=pop.k==='del'?{k:'folder',t:pop.t,q:pop.q}:pop.k==='people'?{k:'people'}:null;render()},
+view:v=>go({n:'card',id:v,back:{n:'board'}}),folder:v=>{pop={k:'folder',t:v};render()},trees:()=>{pop={k:'trees'};render()},close:()=>{if(Date.now()-opened<350)return;pop=null;sel=null;render()},cancel:()=>{pop=pop.k==='del'?{k:'folder',t:pop.t,q:pop.q}:pop.k==='guest'?{k:'guest',on:pop.on}:null;render()},
 undo,
 pick:v=>{remember(v);go({n:'board'})},newTree:()=>editSpinner(null,{create:true}),
 fEdit:v=>{V={...V,pop:{...pop,y:over.querySelector('.sheet').scrollTop}};I(v).t==='c'?editCard(v):editSpinner(v)},delAsk:v=>{pop={k:'del',id:v,t:pop.t,q:pop.q};render()},
@@ -273,13 +280,13 @@ saveCard:async()=>{const d=draft;if(busy)return;if(!d.name.trim())return toast('
 try{if(d.blob){const p=id()+'.jpg';await upload(p,d.blob);photos.set(p,d.url);d.img=p;d.blob=null}}catch(e){busy=false;return toast('The photo could not be saved. Check your connection and try again.')}
 const ok=await mutate(()=>{S.items[k]=mk({...I(k),id:k,t:'c',name:d.name.trim(),body:d.body,img:d.img,crop:d.crop});if(d.parent&&I(d.parent))attach(d.parent,k)});busy=false;if(!ok)return;
 const b=V.back;if(d.parent&&b.n==='spin'){b.res=null;b.rot=0}go(d.parent&&b.n==='board'?{n:'board'}:b)},
-signIn,signOut,retry:()=>start(),people:()=>{pop={k:'people'};render()},
-invite:async()=>{const m=$('#invite').value.trim().toLowerCase();if(!/^\S+@\S+\.\S+$/.test(m))return toast('Enter a full email address.');try{await api('/rest/v1/members',{method:'POST',body:{email:m}});people.push({email:m,is_owner:false});render();toast('Added.')}catch(e){toast(e.status===409?'Already on the list.':'Could not add that address.')}},
-unAsk:v=>{pop={k:'people',rm:v};render()},uninvite:async()=>{const m=pop.rm;try{await api('/rest/v1/members?email=eq.'+encodeURIComponent(m),{method:'DELETE'});people=people.filter(p=>p.email!==m);toast('Removed.')}catch(e){toast('Could not remove that address.')}pop={k:'people'};render()}};
+signIn,signOut,retry:()=>start(),guest:async()=>{try{const on=await json('/rest/v1/rpc/pin_is_set',{method:'POST',body:{}});pop={k:'guest',on};render()}catch(e){toast('Can’t connect. Try again.')}},
+savePin:async()=>{const p=$('#npin').value;if(!/^\d{4}$/.test(p))return toast('Enter 4 digits.');if(busy)return;busy=true;try{await api('/rest/v1/rpc/set_pin',{method:'POST',body:{new_pin:p}});pop=null;render();toast('PIN saved.')}catch(e){toast(e.status===400?'That PIN is too easy to guess. Pick another.':'Not saved. Check your connection and try again.')}busy=false},
+offAsk:()=>{pop={...pop,off:true};render()},offPin:async()=>{try{await api('/rest/v1/rpc/set_pin',{method:'POST',body:{new_pin:''}});pop=null;render();toast('PIN turned off.')}catch(e){toast('Could not turn it off. Check your connection.')}}};
 function acts0(){const t=tree();go({n:'spin',stack:[t.root],res:null,rot:0})}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)acts[b.dataset.a](b.dataset.v)});
 document.addEventListener('mousedown',e=>{if(e.target.closest('[data-a=fmt]'))e.preventDefault()});
-document.addEventListener('input',e=>{const t=e.target;if(t.id==='nm')draft.name=t.value;else if(t.dataset.row)draft.rows[t.dataset.row].name=t.value;else if(t.id==='q'){pop.q=t.value;$('#list').innerHTML=matches(t.value);ask(t.value)}});
+document.addEventListener('input',e=>{const t=e.target;if(t.classList.contains('pin')){t.value=t.value.replace(/\D/g,'');if(t.id==='pin'&&t.value.length===4)enterPin(t.value);return}if(t.id==='nm')draft.name=t.value;else if(t.dataset.row)draft.rows[t.dataset.row].name=t.value;else if(t.id==='q'){pop.q=t.value;$('#list').innerHTML=matches(t.value);ask(t.value)}});
 document.addEventListener('paste',e=>{if(e.target.closest?.('[contenteditable]')){e.preventDefault();document.execCommand('insertText',false,e.clipboardData.getData('text/plain'))}});
 document.addEventListener('change',e=>{const t=e.target;
 if(t.hasAttribute('data-link')&&t.value){mutate(()=>attach(pop.parent,t.value));go({n:'board'})}
