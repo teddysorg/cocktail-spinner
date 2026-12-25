@@ -72,3 +72,6 @@ label:not(.pick):not(.zoom){display:flex;flex-direction:column;gap:8px;flex:none
 .st{position:absolute;top:22px;width:80px;height:80px;border-radius:50%;display:none;place-items:center;box-shadow:0 4px 14px #0003}.st.y{left:22px}.st.n{right:22px;min-width:0}.dc.yes .st.y,.dc.no .st.n{display:grid}
 @media (hover:hover) and (pointer:fine) and (min-width:480px){.wheel.fit,.wheel.roomy{width:min(320px,100%)}}
 @media (prefers-reduced-motion:reduce){.dc.on{transition:none}}
+.plus{display:grid;place-items:center;border-color:var(--ink)}
+.car{flex:1;min-height:0;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;margin:0 -16px}.slide{flex:0 0 100%;width:100%;min-width:0;scroll-snap-align:start;scroll-snap-stop:always;overflow-y:auto;padding:0 16px 4px;display:flex;flex-direction:column;gap:12px}.slide h1{flex:none}
+.pager{display:flex;align-items:center;justify-content:center;gap:24px;flex:none;color:var(--mut)}.pager span{min-width:84px;text-align:center}.pager button{width:52px;height:52px;display:grid;place-items:center;color:var(--ink)}
